@@ -13,6 +13,8 @@ export default function Dashboard({ email }: { email: string }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [searchType, setSearchType] = useState<'name' | 'discord'>('name');
+  const [page, setPage] = useState<'home' | 'menu' | 'broker-records' | 'situk-records'>('home');
+  const [situkType, setSitukType] = useState<'all' | '대필' | '고번'>('all');
 
   async function search(e: React.FormEvent) {
     e.preventDefault();
@@ -117,6 +119,50 @@ export default function Dashboard({ email }: { email: string }) {
         <button className="logout" onClick={logout}>로그아웃</button>
       </header>
 
+      <nav className="main-nav">
+        <button className={page === 'menu' ? 'nav-active' : 'nav-button'} onClick={() => setPage('menu')}>메뉴</button>
+        <button className={page === 'broker-records' ? 'nav-active' : 'nav-button'} onClick={() => setPage('broker-records')}>중개기록</button>
+        <button className={page === 'situk-records' ? 'nav-active' : 'nav-button'} onClick={() => setPage('situk-records')}>시측기록</button>
+      </nav>
+
+      {page === 'home' && (
+        <section className="card home-card">
+          <h1>기록 관리</h1>
+          <p className="muted">원하는 메뉴를 선택해 주세요.</p>
+          <div className="home-actions">
+            <button onClick={() => setPage('menu')}>메뉴</button>
+            <button onClick={() => setPage('broker-records')}>중개기록</button>
+            <button onClick={() => setPage('situk-records')}>시측기록</button>
+          </div>
+        </section>
+      )}
+
+      {page === 'menu' && (
+        <section className="card">
+          <h1>메뉴</h1>
+          <p className="muted">조회할 실적을 선택해 주세요.</p>
+          <div className="home-actions">
+            <button onClick={() => setPage('broker-records')}>중개실적</button>
+            <button onClick={() => setPage('situk-records')}>시측실적</button>
+          </div>
+          <p className="empty">실적 데이터 연결은 추후 진행됩니다.</p>
+        </section>
+      )}
+
+      {page === 'situk-records' && (
+        <section className="card">
+          <h1>시측기록</h1>
+          <p className="muted">시측 데이터는 별도 봇 연결 전입니다.</p>
+          <div className="type-tabs">
+            {(['all', '대필', '고번'] as const).map(type => (
+              <button key={type} className={situkType === type ? 'nav-active' : 'nav-button'} onClick={() => setSitukType(type)}>{type === 'all' ? '전체' : type}</button>
+            ))}
+          </div>
+          <div className="empty">{situkType === 'all' ? '대필·고번 기록이 표시될 예정입니다.' : `${situkType} 기록이 표시될 예정입니다.`}<br />데이터 연결 대기</div>
+        </section>
+      )}
+
+      {page === 'broker-records' && <>
       <section className="card">
         <h1>중개 기록 조회</h1>
         <p className="muted">
@@ -321,6 +367,8 @@ export default function Dashboard({ email }: { email: string }) {
           </section>
         </>
       )}
+
+      </>}
 
       <p className="footer">
         로그인 계정: {email} · 개인정보가 포함된 기록이므로 승인된 관리자만 조회하세요.
