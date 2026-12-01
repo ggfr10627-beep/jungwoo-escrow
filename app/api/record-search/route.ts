@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { isAllowedAdmin } from '@/lib/admin';
+import { getCurrentSession } from '@/lib/admin';
 import { createClient } from '@supabase/supabase-js';
 
 export const dynamic = 'force-dynamic';
@@ -64,9 +64,9 @@ function getDiscordId(ticket: any, role: 'buyer' | 'seller' | 'broker') {
 }
 
 export async function GET(req: Request) {
-  const allowed = await isAllowedAdmin();
+  const session = await getCurrentSession();
 
-  if (!allowed) {
+  if (!session) {
     return NextResponse.json(
       { error: '접근 권한이 없습니다.' },
       { status: 403 }
@@ -106,11 +106,13 @@ export async function GET(req: Request) {
   const maxRows = 10000;
 
   for (let offset = 0; offset < maxRows; offset += pageSize) {
-    const result = await db
+    let query = db
       .from('escrow_tickets')
       .select('*')
-      .order('created_at', { ascending: false })
-      .range(offset, offset + pageSize - 1);
+      .order('created_at', { ascending: false });
+    // Broker scope is enforced in the database query, never by client input.
+    if (session.role === 'broker') query = query.eq('admin_id', session.discordUserId);
+    const result = await query.range(offset, offset + pageSize - 1);
 
     if (result.error) {
       return NextResponse.json(
