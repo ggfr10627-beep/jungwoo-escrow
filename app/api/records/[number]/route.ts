@@ -51,7 +51,7 @@ export async function GET(
     .from('escrow_tickets')
     .select('*')
     .eq('transaction_id', searchNumber);
-  if (session.role === 'broker') directQuery = directQuery.eq('admin_id', session.discordUserId);
+  if (session.role === 'broker') directQuery = directQuery.eq('broker_id', session.discordUserId);
   const direct = await directQuery.maybeSingle();
 
   ticket = direct.data;
@@ -62,7 +62,7 @@ export async function GET(
       .from('escrow_tickets')
       .select('*')
       .filter('ticket_data->>transaction_id', 'eq', searchNumber);
-    if (session.role === 'broker') nestedQuery = nestedQuery.eq('admin_id', session.discordUserId);
+    if (session.role === 'broker') nestedQuery = nestedQuery.eq('broker_id', session.discordUserId);
     const nested = await nestedQuery.maybeSingle();
 
     ticket = nested.data;
