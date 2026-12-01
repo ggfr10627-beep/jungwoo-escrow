@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -5,28 +6,46 @@ import { useState } from 'react';
 type RecordData = { ticket: any; messages: any[] };
 
 export default function Dashboard({ email }: { email: string }) {
-  const [number, setNumber] = useState('');
+  const [name, setName] = useState('');
+  const [discordId, setDiscordId] = useState('');
+  const [records, setRecords] = useState<RecordData[]>([]);
   const [record, setRecord] = useState<RecordData | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [searchType, setSearchType] = useState<'name' | 'discord'>('name');
 
   async function search(e: React.FormEvent) {
     e.preventDefault();
+
+    const keyword = searchType === 'name' ? name.trim() : discordId.trim();
+    if (!keyword) return;
+
     setBusy(true);
     setError('');
+    setRecords([]);
     setRecord(null);
 
     try {
-      const r = await fetch(
-        '/api/records/' + encodeURIComponent(number.trim()),
-        { cache: 'no-store' }
-      );
+      const params = new URLSearchParams({
+        type: searchType,
+        q: keyword
+      });
+
+      const r = await fetch('/api/record-search?' + params.toString(), {
+        cache: 'no-store'
+      });
+
       const j = await r.json();
 
-      if (!r.ok) throw new Error(j.error || '조회에 실패했습니다.');
-      setRecord(j);
+      if (!r.ok) throw new Error(j.error || '검색에 실패했습니다.');
+
+      setRecords(j.records || []);
+
+      if (!j.records?.length) {
+        setError('검색된 중개 기록이 없습니다.');
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : '조회 중 오류가 발생했습니다.');
+      setError(err instanceof Error ? err.message : '검색 중 오류가 발생했습니다.');
     } finally {
       setBusy(false);
     }
@@ -42,9 +61,20 @@ export default function Dashboard({ email }: { email: string }) {
 
   const t = record?.ticket;
   const data = t?.ticket_data || t || {};
-  const buyer = data.buyer_info || t?.buyer_info || {};
-  const seller = data.seller_info || t?.seller_info || {};
-  const broker = data.broker_info || t?.broker_info || {};
+
+  const object = (value: any) => {
+    if (!value) return {};
+    if (typeof value === 'object') return value;
+    try {
+      return JSON.parse(value);
+    } catch {
+      return {};
+    }
+  };
+
+  const buyer = object(t?.buyer_info || data.buyer_info || data.buyer);
+  const seller = object(t?.seller_info || data.seller_info || data.seller);
+  const broker = object(t?.broker_info || data.broker_info || data.broker);
 
   const val = (obj: any, ...keys: string[]) => {
     for (const k of keys) {
@@ -53,6 +83,26 @@ export default function Dashboard({ email }: { email: string }) {
       }
     }
     return '정보 없음';
+  };
+
+  const ticketNumber = (item: RecordData) => {
+    const ticket = item.ticket;
+    const d = object(ticket.ticket_data);
+    return ticket.transaction_id || d.transaction_id || '중개번호 없음';
+  };
+
+  const personName = (ticket: any, role: string) => {
+    const d = object(ticket.ticket_data);
+    const p = object(ticket[role + '_info'] || d[role + '_info'] || d[role]);
+    return val(p, 'real_name', 'name', 'full_name', 'username', 'nickname');
+  };
+
+  const personId = (ticket: any, role: string) => {
+    const d = object(ticket.ticket_data);
+    const p = object(ticket[role + '_info'] || d[role + '_info'] || d[role]);
+    return val(ticket, role + '_id') !== '정보 없음'
+      ? val(ticket, role + '_id')
+      : val(p, 'discord_id', 'user_id', 'discord_user_id');
   };
 
   return (
@@ -69,54 +119,164 @@ export default function Dashboard({ email }: { email: string }) {
 
       <section className="card">
         <h1>중개 기록 조회</h1>
-        <p className="muted">기존 중개번호를 입력하면 연결된 기록을 검색합니다.</p>
+        <p className="muted">
+          실명 또는 디스코드 아이디로 참여한 중개 기록을 검색합니다.
+        </p>
+
+        <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+          <button
+            type="button"
+            onClick={() => {
+              setSearchType('name');
+              setError('');
+              setRecords([]);
+              setRecord(null);
+            }}
+            style={{
+              flex: 1,
+              padding: 12,
+              borderRadius: 8,
+              border: '1px solid #5865f2',
+              background: searchType === 'name' ? '#5865f2' : 'transparent',
+              color: searchType === 'name' ? '#fff' : 'inherit',
+              cursor: 'pointer'
+            }}
+          >
+            실명 검색
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setSearchType('discord');
+              setError('');
+              setRecords([]);
+              setRecord(null);
+            }}
+            style={{
+              flex: 1,
+              padding: 12,
+              borderRadius: 8,
+              border: '1px solid #5865f2',
+              background: searchType === 'discord' ? '#5865f2' : 'transparent',
+              color: searchType === 'discord' ? '#fff' : 'inherit',
+              cursor: 'pointer'
+            }}
+          >
+            디스코드 아이디 검색
+          </button>
+        </div>
+
         <form className="search" onSubmit={search}>
-          <input
-            value={number}
-            onChange={e => setNumber(e.target.value)}
-            placeholder="중개번호 입력"
-            required
-          />
+          {searchType === 'name' ? (
+            <input
+              value={name}
+              onChange={e => setName(e.target.value)}
+              placeholder="검색할 실명 입력"
+              required
+            />
+          ) : (
+            <input
+              value={discordId}
+              onChange={e => setDiscordId(e.target.value)}
+              placeholder="디스코드 사용자 ID 입력"
+              required
+            />
+          )}
+
           <button disabled={busy}>
             {busy ? '검색 중...' : '검색'}
           </button>
         </form>
+
         {error && <p className="error">{error}</p>}
       </section>
+
+      {records.length > 0 && (
+        <section className="card section">
+          <h2>검색 결과 ({records.length}건)</h2>
+
+          <div style={{ display: 'grid', gap: 12 }}>
+            {records.map((item, index) => {
+              const ticket = item.ticket;
+
+              return (
+                <button
+                  key={ticket.channel_id || index}
+                  type="button"
+                  onClick={() => setRecord(item)}
+                  style={{
+                    textAlign: 'left',
+                    padding: 16,
+                    borderRadius: 10,
+                    border: '1px solid #5555',
+                    background: 'transparent',
+                    color: 'inherit',
+                    cursor: 'pointer'
+                  }}
+                >
+                  <strong>
+                    중개번호: {ticketNumber(item)}
+                  </strong>
+
+                  <div style={{ marginTop: 10, fontSize: 13 }}>
+                    구매자: {personName(ticket, 'buyer')}
+                  </div>
+                  <div style={{ fontSize: 13 }}>
+                    판매자: {personName(ticket, 'seller')}
+                  </div>
+                  <div style={{ fontSize: 13 }}>
+                    중개자: {personName(ticket, 'broker')}
+                  </div>
+                  <div className="muted" style={{ marginTop: 8, fontSize: 12 }}>
+                    채팅 {item.messages?.length || 0}개 · 클릭하여 상세 기록 확인
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {record && (
         <>
           <section className="card section">
-            <h2>1. 중개 정보</h2>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h2>중개 정보</h2>
+              <button type="button" className="logout" onClick={() => setRecord(null)}>
+                닫기
+              </button>
+            </div>
+
             <div className="grid">
               <div className="field">
-                <small>지정된 중개번호</small>
-                <strong>
-                  {val(t, 'transaction_id') !== '정보 없음'
-                    ? val(t, 'transaction_id')
-                    : number}
-                </strong>
+                <small>중개번호</small>
+                <strong>{ticketNumber(record)}</strong>
               </div>
+
               <div className="field">
                 <small>구매자</small>
-                <strong>{val(buyer, 'name', 'username', 'nickname')}</strong>
-                <small>{val(t, 'buyer_id')}</small>
+                <strong>{val(buyer, 'real_name', 'name', 'username', 'nickname')}</strong>
+                <small>Discord ID: {personId(t, 'buyer')}</small>
               </div>
+
               <div className="field">
                 <small>판매자</small>
-                <strong>{val(seller, 'name', 'username', 'nickname')}</strong>
-                <small>{val(t, 'seller_id')}</small>
+                <strong>{val(seller, 'real_name', 'name', 'username', 'nickname')}</strong>
+                <small>Discord ID: {personId(t, 'seller')}</small>
               </div>
+
               <div className="field">
                 <small>중개자</small>
-                <strong>{val(broker, 'name', 'username', 'nickname')}</strong>
-                <small>{val(t, 'broker_id')}</small>
+                <strong>{val(broker, 'real_name', 'name', 'username', 'nickname')}</strong>
+                <small>Discord ID: {personId(t, 'broker')}</small>
               </div>
             </div>
           </section>
 
           <section className="card section">
-            <h2>2. 채팅 내역 ({record.messages.length}개)</h2>
+            <h2>채팅 내역 ({record.messages.length}개)</h2>
+
             {record.messages.length ? (
               <div className="messages">
                 {record.messages.map((m: any) => (
@@ -126,10 +286,16 @@ export default function Dashboard({ email }: { email: string }) {
                         {m.author_name || m.author_id || '작성자'} · {m.author_role || '역할 미지정'}
                       </span>
                       <span>
-                        {m.created_at ? new Date(m.created_at).toLocaleString('ko-KR') : ''}
+                        {m.created_at
+                          ? new Date(m.created_at).toLocaleString('ko-KR')
+                          : ''}
                       </span>
                     </div>
-                    <div className="msgbody">{m.content || '(내용 없음)'}</div>
+
+                    <div className="msgbody">
+                      {m.content || '(내용 없음)'}
+                    </div>
+
                     {Array.isArray(m.attachments) &&
                       m.attachments.map((a: any, i: number) => (
                         <div key={i} className="muted" style={{ fontSize: 12, marginTop: 6 }}>
@@ -145,22 +311,10 @@ export default function Dashboard({ email }: { email: string }) {
           </section>
 
           <section className="card section">
-            <h2>3. 거래 정리</h2>
+            <h2>거래 정리</h2>
             <div className="grid">
               <div className="field">
-                <small>구매자</small>
-                <strong>{val(buyer, 'name', 'username', 'nickname')}</strong>
-              </div>
-              <div className="field">
-                <small>판매자</small>
-                <strong>{val(seller, 'name', 'username', 'nickname')}</strong>
-              </div>
-              <div className="field">
-                <small>중개자</small>
-                <strong>{val(broker, 'name', 'username', 'nickname')}</strong>
-              </div>
-              <div className="field">
-                <small>거래금액</small>
+                <small>거래 금액</small>
                 <strong>{val(data, 'amount', 'transaction_amount', 'price', 'trade_amount')}</strong>
               </div>
             </div>
