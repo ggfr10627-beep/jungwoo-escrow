@@ -5,7 +5,7 @@ import { verifyAdminCredentials, createSession } from '@/lib/admin';
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const username = String(body.username || '').trim();
+    const username = String(body.username || '').trim().toLowerCase();
     const password = String(body.password || '');
     if (username.length > 100 || password.length > 200 || !username || !password) return NextResponse.json({ error: '아이디 또는 비밀번호를 확인해 주세요.' }, { status: 401 });
 
