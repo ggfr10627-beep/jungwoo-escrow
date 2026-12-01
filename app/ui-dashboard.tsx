@@ -13,7 +13,7 @@ export default function Dashboard({ email }: { email: string }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [searchType, setSearchType] = useState<'name' | 'discord'>('name');
-  const [page, setPage] = useState<'home' | 'menu' | 'broker-records' | 'situk-records'>('home');
+  const [page, setPage] = useState<'home' | 'menu' | 'broker-records' | 'situk-records' | 'broker-performance' | 'situk-performance'>('home');
   const [situkType, setSitukType] = useState<'all' | '대필' | '고번'>('all');
 
   async function search(e: React.FormEvent) {
@@ -119,33 +119,51 @@ export default function Dashboard({ email }: { email: string }) {
         <button className="logout" onClick={logout}>로그아웃</button>
       </header>
 
-      <nav className="main-nav">
-        <button className={page === 'menu' ? 'nav-active' : 'nav-button'} onClick={() => setPage('menu')}>메뉴</button>
-        <button className={page === 'broker-records' ? 'nav-active' : 'nav-button'} onClick={() => setPage('broker-records')}>중개기록</button>
-        <button className={page === 'situk-records' ? 'nav-active' : 'nav-button'} onClick={() => setPage('situk-records')}>시측기록</button>
-      </nav>
+      {page !== 'home' && (
+        <button type="button" className="back-button" onClick={() => setPage('home')}>← 메인으로</button>
+      )}
 
       {page === 'home' && (
-        <section className="card home-card">
-          <h1>기록 관리</h1>
-          <p className="muted">원하는 메뉴를 선택해 주세요.</p>
-          <div className="home-actions">
-            <button onClick={() => setPage('menu')}>메뉴</button>
-            <button onClick={() => setPage('broker-records')}>중개기록</button>
-            <button onClick={() => setPage('situk-records')}>시측기록</button>
+        <section className="home-layout">
+          <button type="button" className="home-menu-button" onClick={() => setPage('menu')}>
+            <span className="home-menu-title">메뉴</span>
+            <span className="home-menu-description">실적 확인하기</span>
+          </button>
+          <div className="home-record-buttons">
+            <button type="button" className="home-record-button" onClick={() => setPage('broker-records')}>중개기록</button>
+            <button type="button" className="home-record-button" onClick={() => setPage('situk-records')}>시측기록</button>
           </div>
         </section>
       )}
 
       {page === 'menu' && (
         <section className="card">
-          <h1>메뉴</h1>
+          <h1>실적 메뉴</h1>
           <p className="muted">조회할 실적을 선택해 주세요.</p>
-          <div className="home-actions">
-            <button onClick={() => setPage('broker-records')}>중개실적</button>
-            <button onClick={() => setPage('situk-records')}>시측실적</button>
+          <div className="performance-actions">
+            <button type="button" onClick={() => setPage('broker-performance')}>중개실적</button>
+            <button type="button" onClick={() => setPage('situk-performance')}>시측실적</button>
           </div>
-          <p className="empty">실적 데이터 연결은 추후 진행됩니다.</p>
+        </section>
+      )}
+
+      {page === 'broker-performance' && (
+        <section className="card">
+          <h1>중개실적</h1>
+          <p className="muted">중개자별 이번 달 중개 횟수와 누적 중개비 수익을 표시하는 화면입니다.</p>
+          <div className="empty">중개실적 데이터 연결 및 집계 로직 준비 중</div>
+        </section>
+      )}
+
+      {page === 'situk-performance' && (
+        <section className="card">
+          <h1>시측실적</h1>
+          <p className="muted">대필과 고번 실적을 각각 표시하고 두 유형의 합산 실적도 표시합니다.</p>
+          <div className="performance-type-grid">
+            <div className="field"><small>대필 실적</small><strong>데이터 연결 대기</strong></div>
+            <div className="field"><small>고번 실적</small><strong>데이터 연결 대기</strong></div>
+            <div className="field"><small>전체 합산</small><strong>데이터 연결 대기</strong></div>
+          </div>
         </section>
       )}
 
