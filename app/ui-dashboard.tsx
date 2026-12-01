@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 type RecordData = { ticket: any; messages: any[] };
 
@@ -18,6 +18,61 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
   const [performance, setPerformance] = useState<any>(null);
   const [performanceError, setPerformanceError] = useState('');
   const [performanceBusy, setPerformanceBusy] = useState(false);
+  const [brokerAccounts, setBrokerAccounts] = useState<any[]>([]);
+  const [brokerUsername, setBrokerUsername] = useState('');
+  const [brokerPassword, setBrokerPassword] = useState('');
+  const [brokerDiscordId, setBrokerDiscordId] = useState('');
+  const [accountError, setAccountError] = useState('');
+  const [accountNotice, setAccountNotice] = useState('');
+  const [accountBusy, setAccountBusy] = useState(false);
+
+  async function loadBrokerAccounts() {
+    if (role !== 'admin') return;
+    setAccountBusy(true); setAccountError('');
+    try {
+      const response = await fetch('/api/broker-accounts', { cache: 'no-store' });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || '계정 목록을 불러오지 못했습니다.');
+      setBrokerAccounts(result.accounts || []);
+    } catch (err) { setAccountError(err instanceof Error ? err.message : '계정 목록을 불러오지 못했습니다.'); }
+    finally { setAccountBusy(false); }
+  }
+
+  async function createBrokerAccount(e: React.FormEvent) {
+    e.preventDefault(); setAccountBusy(true); setAccountError(''); setAccountNotice('');
+    try {
+      const response = await fetch('/api/broker-accounts', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: brokerUsername, password: brokerPassword, discordUserId: brokerDiscordId })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || '계정 등록에 실패했습니다.');
+      setAccountNotice(`중개인 계정 ${result.account.username} 등록 완료`);
+      setBrokerUsername(''); setBrokerPassword(''); setBrokerDiscordId('');
+      await loadBrokerAccounts();
+    } catch (err) { setAccountError(err instanceof Error ? err.message : '계정 등록에 실패했습니다.'); }
+    finally { setAccountBusy(false); }
+  }
+
+  async function toggleBrokerAccount(account: any) {
+    setAccountBusy(true); setAccountError(''); setAccountNotice('');
+    try {
+      const response = await fetch('/api/broker-accounts', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: account.username, isActive: !account.is_active })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || '계정 상태 변경에 실패했습니다.');
+      setBrokerAccounts(current => current.map(item => item.username === account.username ? { ...item, is_active: !account.is_active } : item));
+    } catch (err) { setAccountError(err instanceof Error ? err.message : '계정 상태 변경에 실패했습니다.'); }
+    finally { setAccountBusy(false); }
+  }
+
+  useEffect(() => {
+    if (role === 'admin') void loadBrokerAccounts();
+    // Load the admin's broker list once when the dashboard opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [role]);
 
   async function loadPerformance() {
     setPerformanceBusy(true); setPerformanceError('');
@@ -138,6 +193,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
       )}
 
       {page === 'home' && (
+        <>
         <section className="home-layout">
           <button type="button" className="home-menu-button" onClick={() => setPage('menu')}>
             <span className="home-menu-title">메뉴</span>
@@ -148,6 +204,20 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
             <button type="button" className="home-record-button" onClick={() => setPage('situk-records')}>시측기록</button>
           </div>
         </section>
+        {role === 'admin' && <section className="card section">
+          <div className="account-heading"><div><h1>중개인 계정 관리</h1><p className="muted">중개인 아이디와 비밀번호, 연결할 디스코드 ID를 등록합니다.</p></div><button type="button" className="secondary" onClick={() => void loadBrokerAccounts()} disabled={accountBusy}>목록 새로고침</button></div>
+          <form className="account-form" onSubmit={createBrokerAccount}>
+            <label>로그인 아이디<input value={brokerUsername} onChange={e => setBrokerUsername(e.target.value)} placeholder="예: broker01" minLength={3} maxLength={30} required /></label>
+            <label>초기 비밀번호<input type="password" value={brokerPassword} onChange={e => setBrokerPassword(e.target.value)} placeholder="8자 이상" minLength={8} maxLength={72} required /></label>
+            <label>디스코드 사용자 ID<input value={brokerDiscordId} onChange={e => setBrokerDiscordId(e.target.value)} placeholder="숫자 Discord ID" minLength={5} maxLength={25} required /></label>
+            <button type="submit" disabled={accountBusy}>{accountBusy ? '처리 중...' : '중개인 계정 등록'}</button>
+          </form>
+          {accountError && <p className="error">{accountError}</p>}
+          {accountNotice && <p className="success">{accountNotice}</p>}
+          <h2 style={{marginTop:24}}>등록된 중개인</h2>
+          {brokerAccounts.length === 0 ? <div className="empty">{accountBusy ? '불러오는 중...' : '등록된 계정이 없습니다. 목록 새로고침을 눌러 확인하세요.'}</div> : <div className="account-list">{brokerAccounts.map(account => <div className="field account-row" key={account.username}><div><strong>{account.username}</strong><small>Discord ID: {account.discord_user_id}</small><small>{account.is_active ? '활성' : '비활성'}</small></div><button type="button" className="secondary" disabled={accountBusy} onClick={() => void toggleBrokerAccount(account)}>{account.is_active ? '로그인 차단' : '활성화'}</button></div>)}</div>}
+        </section>}
+        </>
       )}
 
       {page === 'menu' && (
