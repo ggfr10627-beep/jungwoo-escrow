@@ -78,7 +78,7 @@ function toPerformanceRecord(ticket: any) {
 
 export async function GET() {
   const session = await getCurrentSession();
-  if (!session) return NextResponse.json({ error: '접근 권한이 없습니다.' }, { status: 403 });
+  if (!session || session.role === 'user') return NextResponse.json({ error: '중개 실적 조회 권한이 없습니다.' }, { status: 403 });
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) return NextResponse.json({ error: '서버 데이터베이스 설정이 완료되지 않았습니다.' }, { status: 500 });
