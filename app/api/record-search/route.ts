@@ -111,7 +111,7 @@ export async function GET(req: Request) {
       .select('*')
       .order('created_at', { ascending: false });
     // Broker scope is enforced in the database query, never by client input.
-    if (session.role === 'broker') query = query.eq('admin_id', session.discordUserId);
+    if (session.role === 'broker') query = query.eq('broker_id', session.discordUserId);
     const result = await query.range(offset, offset + pageSize - 1);
 
     if (result.error) {
