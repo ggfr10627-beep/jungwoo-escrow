@@ -237,11 +237,27 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
           <p className="muted">{performance?.month || '이번 달'} 중개 횟수와 중개비 수익</p>
           {performanceBusy && <div className="empty">실적 불러오는 중...</div>}
           {performanceError && <p className="error">{performanceError}</p>}
-          {performance && <div className="performance-type-grid">
-            <div className="field"><small>이번 달 중개 횟수</small><strong>{performance.count}회</strong></div>
-            <div className="field"><small>이번 달 누적 중개비</small><strong>{Number(performance.totalFee || 0).toLocaleString('ko-KR')}원</strong></div>
-          </div>}
-          {performance?.role === 'admin' && <div style={{display:'grid', gap:10, marginTop:16}}>{(performance.brokers || []).map((b:any) => <div className="field" key={b.discordId}><strong>{b.name}</strong><small>Discord ID: {b.discordId}</small><span>{b.count}회 · {Number(b.totalFee || 0).toLocaleString('ko-KR')}원</span></div>)}</div>}
+          {performance && <>
+            <div className="performance-type-grid">
+              <div className="field"><small>이번 달 중개 횟수</small><strong>{performance.count}회</strong></div>
+              <div className="field"><small>이번 달 누적 중개비</small><strong>{Number(performance.totalFee || 0).toLocaleString('ko-KR')}원</strong></div>
+            </div>
+            <div className="field" style={{marginTop:12}}>
+              <small>지난달과 비교</small>
+              {performance.comparison?.available
+                ? <span>중개 {performance.comparison.countChange > 0 ? '+' : ''}{performance.comparison.countChange}회 · 중개비 {performance.comparison.feeChange > 0 ? '+' : ''}{Number(performance.comparison.feeChange || 0).toLocaleString('ko-KR')}원</span>
+                : <span>{performance.comparison?.label || '비교 데이터 없음 (첫 달)'}</span>}
+            </div>
+            <h2 style={{marginTop:22}}>이번 달 거래별 내역</h2>
+            {performance.records?.length ? <div style={{display:'grid', gap:10}}>{performance.records.map((item:any, index:number) => <div className="field" key={`${item.transactionId}-${index}`}>
+              <strong>거래 #{item.transactionId}</strong>
+              <small>{item.date} · 구매자 {item.buyer} / 판매자 {item.seller}</small>
+              <span>거래 내용: {item.activity}</span>
+              <span>거래 금액: {item.amount}</span>
+              <span>중개비: {Number(item.fee || 0).toLocaleString('ko-KR')}원</span>
+            </div>)}</div> : <div className="empty">이번 달 거래 내역이 없습니다.</div>}
+          </>}
+          {performance?.role === 'admin' && <div style={{display:'grid', gap:10, marginTop:22}}><h2>중개인별 실적</h2>{(performance.brokers || []).map((b:any) => <div className="field" key={b.discordId}><strong>{b.name}</strong><small>Discord ID: {b.discordId}</small><span>{b.count}회 · {Number(b.totalFee || 0).toLocaleString('ko-KR')}원</span></div>)}</div>}
         </section>
       )}
 
