@@ -1,14 +1,17 @@
 
 import { redirect } from 'next/navigation';
-import { isAllowedAdmin } from '@/lib/admin';
+import { getCurrentSession } from '@/lib/admin';
 import Dashboard from './ui-dashboard';
 
 export default async function Home() {
-  const allowed = await isAllowedAdmin();
+  const session = await getCurrentSession();
 
-  if (!allowed) {
-    redirect('/login');
-  }
+  if (!session) redirect('/login');
 
-  return <Dashboard email="공용 관리자" />;
+  return (
+    <Dashboard
+      email={session.role === 'admin' ? '공용 관리자' : session.username}
+      role={session.role}
+    />
+  );
 }
