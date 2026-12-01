@@ -5,7 +5,7 @@ import { useState } from 'react';
 
 type RecordData = { ticket: any; messages: any[] };
 
-export default function Dashboard({ email }: { email: string }) {
+export default function Dashboard({ email, role }: { email: string; role: 'admin' | 'broker' }) {
   const [name, setName] = useState('');
   const [discordId, setDiscordId] = useState('');
   const [records, setRecords] = useState<RecordData[]>([]);
@@ -15,6 +15,20 @@ export default function Dashboard({ email }: { email: string }) {
   const [searchType, setSearchType] = useState<'name' | 'discord'>('name');
   const [page, setPage] = useState<'home' | 'menu' | 'broker-records' | 'situk-records' | 'broker-performance' | 'situk-performance'>('home');
   const [situkType, setSitukType] = useState<'all' | '대필' | '고번'>('all');
+  const [performance, setPerformance] = useState<any>(null);
+  const [performanceError, setPerformanceError] = useState('');
+  const [performanceBusy, setPerformanceBusy] = useState(false);
+
+  async function loadPerformance() {
+    setPerformanceBusy(true); setPerformanceError('');
+    try {
+      const response = await fetch('/api/performance', { cache: 'no-store' });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || '실적 조회에 실패했습니다.');
+      setPerformance(result);
+    } catch (error) { setPerformanceError(error instanceof Error ? error.message : '실적 조회에 실패했습니다.'); }
+    finally { setPerformanceBusy(false); }
+  }
 
   async function search(e: React.FormEvent) {
     e.preventDefault();
@@ -141,7 +155,7 @@ export default function Dashboard({ email }: { email: string }) {
           <h1>실적 메뉴</h1>
           <p className="muted">조회할 실적을 선택해 주세요.</p>
           <div className="performance-actions">
-            <button type="button" onClick={() => setPage('broker-performance')}>중개실적</button>
+            <button type="button" onClick={() => { setPage('broker-performance'); void loadPerformance(); }}>중개실적</button>
             <button type="button" onClick={() => setPage('situk-performance')}>시측실적</button>
           </div>
         </section>
@@ -150,8 +164,14 @@ export default function Dashboard({ email }: { email: string }) {
       {page === 'broker-performance' && (
         <section className="card">
           <h1>중개실적</h1>
-          <p className="muted">중개자별 이번 달 중개 횟수와 누적 중개비 수익을 표시하는 화면입니다.</p>
-          <div className="empty">중개실적 데이터 연결 및 집계 로직 준비 중</div>
+          <p className="muted">{performance?.month || '이번 달'} 중개 횟수와 중개비 수익</p>
+          {performanceBusy && <div className="empty">실적 불러오는 중...</div>}
+          {performanceError && <p className="error">{performanceError}</p>}
+          {performance && <div className="performance-type-grid">
+            <div className="field"><small>이번 달 중개 횟수</small><strong>{performance.count}회</strong></div>
+            <div className="field"><small>이번 달 누적 중개비</small><strong>{Number(performance.totalFee || 0).toLocaleString('ko-KR')}원</strong></div>
+          </div>}
+          {performance?.role === 'admin' && <div style={{display:'grid', gap:10, marginTop:16}}>{(performance.brokers || []).map((b:any) => <div className="field" key={b.discordId}><strong>{b.name}</strong><small>Discord ID: {b.discordId}</small><span>{b.count}회 · {Number(b.totalFee || 0).toLocaleString('ko-KR')}원</span></div>)}</div>}
         </section>
       )}
 
@@ -389,7 +409,7 @@ export default function Dashboard({ email }: { email: string }) {
       </>}
 
       <p className="footer">
-        로그인 계정: {email} · 개인정보가 포함된 기록이므로 승인된 관리자만 조회하세요.
+        로그인 계정: {email} · {role === 'admin' ? '관리자 전체 조회 권한' : '본인 중개 기록만 조회 가능'}
       </p>
     </main>
   );
