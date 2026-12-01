@@ -13,3 +13,6 @@
 .performance-type-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:20px}
 .back-button{margin:0 0 16px;background:#edf0f7;color:#27334c;min-height:40px;padding:0 16px}
 @media(max-width:650px){.home-menu-button{min-height:135px}.home-menu-title{font-size:27px}.home-record-button{min-height:60px;font-size:14px}.performance-type-grid{grid-template-columns:1fr}}
+
+/* Broker account administration */
+.account-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}.account-heading h1{font-size:24px}.account-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:20px}.account-form label{display:flex;flex-direction:column;gap:7px;font-size:13px;font-weight:700;color:#59647a}.account-form input{margin:0}.account-form button{grid-column:1/-1}.account-list{display:grid;gap:10px}.account-row{display:flex;align-items:center;justify-content:space-between;gap:12px}.account-row small{display:block;margin-top:5px;color:#758098}.success{color:#16803c;margin-top:12px}@media(max-width:700px){.account-form{grid-template-columns:1fr}.account-row{align-items:flex-start}.account-row button{padding:0 12px}}
