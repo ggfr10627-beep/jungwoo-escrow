@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 
 type RecordData = { ticket: any; messages: any[] };
 
-export default function Dashboard({ email, role }: { email: string; role: 'admin' | 'broker' }) {
+export default function Dashboard({ email, role }: { email: string; role: 'admin' | 'broker' | 'user' }) {
   const [name, setName] = useState('');
   const [discordId, setDiscordId] = useState('');
   const [records, setRecords] = useState<RecordData[]>([]);
@@ -22,6 +22,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
   const [brokerUsername, setBrokerUsername] = useState('');
   const [brokerPassword, setBrokerPassword] = useState('');
   const [brokerDiscordId, setBrokerDiscordId] = useState('');
+  const [brokerAccountType, setBrokerAccountType] = useState<'broker' | 'user'>('broker');
   const [accountError, setAccountError] = useState('');
   const [accountNotice, setAccountNotice] = useState('');
   const [accountBusy, setAccountBusy] = useState(false);
@@ -43,12 +44,12 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
     try {
       const response = await fetch('/api/broker-accounts', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: brokerUsername, password: brokerPassword, discordUserId: brokerDiscordId })
+        body: JSON.stringify({ username: brokerUsername, password: brokerPassword, discordUserId: brokerDiscordId, accountType: brokerAccountType })
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || '계정 등록에 실패했습니다.');
-      setAccountNotice(`중개인 계정 ${result.account.username} 등록 완료`);
-      setBrokerUsername(''); setBrokerPassword(''); setBrokerDiscordId('');
+      setAccountNotice(`${brokerAccountType === 'broker' ? '중개인' : '일반 이용자'} 계정 ${result.account.username} 등록 완료`);
+      setBrokerUsername(''); setBrokerPassword(''); setBrokerDiscordId(''); setBrokerAccountType('broker');
       await loadBrokerAccounts();
     } catch (err) { setAccountError(err instanceof Error ? err.message : '계정 등록에 실패했습니다.'); }
     finally { setAccountBusy(false); }
@@ -122,6 +123,18 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
     }
   }
 
+  async function loadOwnRecords() {
+    setBusy(true); setError(''); setRecords([]); setRecord(null);
+    try {
+      const response = await fetch('/api/record-search', { cache: 'no-store' });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || '중개기록을 불러오지 못했습니다.');
+      setRecords(result.records || []);
+      if (!result.records?.length) setError('본인이 구매자 또는 판매자로 참여한 중개기록이 없습니다.');
+    } catch (err) { setError(err instanceof Error ? err.message : '중개기록을 불러오지 못했습니다.'); }
+    finally { setBusy(false); }
+  }
+
   async function logout() {
     try {
       await fetch('/api/logout', { method: 'POST' });
@@ -155,6 +168,8 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
     }
     return '정보 없음';
   };
+
+  const personPhone = (person: any) => val(person, 'phone', 'phone_number', 'phoneNumber', 'mobile', 'mobile_number', 'tel', 'contact_number');
 
   const ticketNumber = (item: RecordData) => {
     const ticket = item.ticket;
@@ -194,33 +209,42 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
 
       {page === 'home' && (
         <>
-        <section className="home-layout">
-          <button type="button" className="home-menu-button" onClick={() => setPage('menu')}>
-            <span className="home-menu-title">메뉴</span>
-            <span className="home-menu-description">실적 확인하기</span>
-          </button>
-          <div className="home-record-buttons">
-            <button type="button" className="home-record-button" onClick={() => setPage('broker-records')}>중개기록</button>
-            <button type="button" className="home-record-button" onClick={() => setPage('situk-records')}>시측기록</button>
-          </div>
-        </section>
+        {role === 'user' ? (
+          <section className="card section">
+            <h1>중개기록</h1>
+            <p className="muted">본인이 구매자 또는 판매자로 참여한 중개기록만 확인할 수 있습니다.</p>
+            <button type="button" className="home-record-button" onClick={() => { setPage('broker-records'); void loadOwnRecords(); }}>중개기록 보기</button>
+          </section>
+        ) : (
+          <section className="home-layout">
+            <button type="button" className="home-menu-button" onClick={() => setPage('menu')}>
+              <span className="home-menu-title">메뉴</span>
+              <span className="home-menu-description">실적 확인하기</span>
+            </button>
+            <div className="home-record-buttons">
+              <button type="button" className="home-record-button" onClick={() => setPage('broker-records')}>중개기록</button>
+              <button type="button" className="home-record-button" onClick={() => setPage('situk-records')}>시측기록</button>
+            </div>
+          </section>
+        )}
         {role === 'admin' && <section className="card section">
-          <div className="account-heading"><div><h1>중개인 계정 관리</h1><p className="muted">중개인 아이디와 비밀번호, 연결할 디스코드 ID를 등록합니다.</p></div><button type="button" className="secondary" onClick={() => void loadBrokerAccounts()} disabled={accountBusy}>목록 새로고침</button></div>
+          <div className="account-heading"><div><h1>이용자 계정 관리</h1><p className="muted">관리자가 중개인 또는 일반 이용자 계정을 직접 등록합니다.</p></div><button type="button" className="secondary" onClick={() => void loadBrokerAccounts()} disabled={accountBusy}>목록 새로고침</button></div>
           <form className="account-form" onSubmit={createBrokerAccount}>
             <label>로그인 아이디<input value={brokerUsername} onChange={e => setBrokerUsername(e.target.value)} placeholder="예: broker01" minLength={3} maxLength={30} required /></label>
             <label>초기 비밀번호<input type="password" value={brokerPassword} onChange={e => setBrokerPassword(e.target.value)} placeholder="8자 이상" minLength={8} maxLength={72} required /></label>
+            <label>계정 유형<select value={brokerAccountType} onChange={e => setBrokerAccountType(e.target.value as 'broker' | 'user')}><option value="broker">중개인</option><option value="user">일반 이용자</option></select></label>
             <label>디스코드 사용자 ID<input value={brokerDiscordId} onChange={e => setBrokerDiscordId(e.target.value)} placeholder="숫자 Discord ID" minLength={5} maxLength={25} required /></label>
-            <button type="submit" disabled={accountBusy}>{accountBusy ? '처리 중...' : '중개인 계정 등록'}</button>
+            <button type="submit" disabled={accountBusy}>{accountBusy ? '처리 중...' : '계정 등록'}</button>
           </form>
           {accountError && <p className="error">{accountError}</p>}
           {accountNotice && <p className="success">{accountNotice}</p>}
-          <h2 style={{marginTop:24}}>등록된 중개인</h2>
-          {brokerAccounts.length === 0 ? <div className="empty">{accountBusy ? '불러오는 중...' : '등록된 계정이 없습니다. 목록 새로고침을 눌러 확인하세요.'}</div> : <div className="account-list">{brokerAccounts.map(account => <div className="field account-row" key={account.username}><div><strong>{account.username}</strong><small>Discord ID: {account.discord_user_id}</small><small>{account.is_active ? '활성' : '비활성'}</small></div><button type="button" className="secondary" disabled={accountBusy} onClick={() => void toggleBrokerAccount(account)}>{account.is_active ? '로그인 차단' : '활성화'}</button></div>)}</div>}
+          <h2 style={{marginTop:24}}>등록된 계정</h2>
+          {brokerAccounts.length === 0 ? <div className="empty">{accountBusy ? '불러오는 중...' : '등록된 계정이 없습니다. 목록 새로고침을 눌러 확인하세요.'}</div> : <div className="account-list">{brokerAccounts.map(account => <div className="field account-row" key={account.username}><div><strong>{account.username}</strong><small>Discord ID: {account.discord_user_id}</small><small>유형: {account.account_type === 'user' ? '일반 이용자' : '중개인'}</small><small>{account.is_active ? '활성' : '비활성'}</small></div><button type="button" className="secondary" disabled={accountBusy} onClick={() => void toggleBrokerAccount(account)}>{account.is_active ? '로그인 차단' : '활성화'}</button></div>)}</div>}
         </section>}
         </>
       )}
 
-      {page === 'menu' && (
+      {role !== 'user' && page === 'menu' && (
         <section className="card">
           <h1>실적 메뉴</h1>
           <p className="muted">조회할 실적을 선택해 주세요.</p>
@@ -231,7 +255,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
         </section>
       )}
 
-      {page === 'broker-performance' && (
+      {role !== 'user' && page === 'broker-performance' && (
         <section className="card">
           <h1>중개실적</h1>
           <p className="muted">{performance?.month || '이번 달'} 중개 횟수와 중개비 수익</p>
@@ -242,26 +266,27 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
               <div className="field"><small>이번 달 중개 횟수</small><strong>{performance.count}회</strong></div>
               <div className="field"><small>이번 달 누적 중개비</small><strong>{Number(performance.totalFee || 0).toLocaleString('ko-KR')}원</strong></div>
             </div>
-            <div className="field" style={{marginTop:12}}>
+            <div className="field" style={{marginTop:12, display:'grid', gap:6}}>
               <small>지난달과 비교</small>
               {performance.comparison?.available
                 ? <span>중개 {performance.comparison.countChange > 0 ? '+' : ''}{performance.comparison.countChange}회 · 중개비 {performance.comparison.feeChange > 0 ? '+' : ''}{Number(performance.comparison.feeChange || 0).toLocaleString('ko-KR')}원</span>
                 : <span>{performance.comparison?.label || '비교 데이터 없음 (첫 달)'}</span>}
             </div>
-            <h2 style={{marginTop:22}}>이번 달 거래별 내역</h2>
+            <h2 style={{marginTop:20}}>이번 달 거래 내역</h2>
             {performance.records?.length ? <div style={{display:'grid', gap:10}}>{performance.records.map((item:any, index:number) => <div className="field" key={`${item.transactionId}-${index}`}>
-              <strong>거래 #{item.transactionId}</strong>
-              <small>{item.date} · 구매자 {item.buyer} / 판매자 {item.seller}</small>
+              <strong>중개번호: {item.transactionId}</strong>
+              <small>{item.date}</small>
+              <span>구매자: {item.buyer} · 판매자: {item.seller}</span>
               <span>거래 내용: {item.activity}</span>
               <span>거래 금액: {item.amount}</span>
               <span>중개비: {Number(item.fee || 0).toLocaleString('ko-KR')}원</span>
             </div>)}</div> : <div className="empty">이번 달 거래 내역이 없습니다.</div>}
           </>}
-          {performance?.role === 'admin' && <div style={{display:'grid', gap:10, marginTop:22}}><h2>중개인별 실적</h2>{(performance.brokers || []).map((b:any) => <div className="field" key={b.discordId}><strong>{b.name}</strong><small>Discord ID: {b.discordId}</small><span>{b.count}회 · {Number(b.totalFee || 0).toLocaleString('ko-KR')}원</span></div>)}</div>}
+          {performance?.role === 'admin' && <div style={{display:'grid', gap:10, marginTop:16}}>{(performance.brokers || []).map((b:any) => <div className="field" key={b.discordId}><strong>{b.name}</strong><small>Discord ID: {b.discordId}</small><span>{b.count}회 · {Number(b.totalFee || 0).toLocaleString('ko-KR')}원</span></div>)}</div>}
         </section>
       )}
 
-      {page === 'situk-performance' && (
+      {role !== 'user' && page === 'situk-performance' && (
         <section className="card">
           <h1>시측실적</h1>
           <p className="muted">대필과 고번 실적을 각각 표시하고 두 유형의 합산 실적도 표시합니다.</p>
@@ -273,7 +298,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
         </section>
       )}
 
-      {page === 'situk-records' && (
+      {role !== 'user' && page === 'situk-records' && (
         <section className="card">
           <h1>시측기록</h1>
           <p className="muted">시측 데이터는 별도 봇 연결 전입니다.</p>
@@ -288,12 +313,12 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
 
       {page === 'broker-records' && <>
       <section className="card">
-        <h1>중개 기록 조회</h1>
+        <h1>{role === 'user' ? '내 중개기록' : '중개 기록 조회'}</h1>
         <p className="muted">
-          실명 또는 디스코드 아이디로 참여한 중개 기록을 검색합니다.
+          {role === 'user' ? '등록된 Discord ID로 본인 거래기록을 자동 조회합니다.' : '실명 또는 디스코드 아이디로 참여한 중개 기록을 검색합니다.'}
         </p>
 
-        <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+        {role !== 'user' && <><div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
           <button
             type="button"
             onClick={() => {
@@ -359,12 +384,14 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
           </button>
         </form>
 
+        </>}
+        {busy && <div className="empty">중개기록 불러오는 중...</div>}
         {error && <p className="error">{error}</p>}
       </section>
 
       {records.length > 0 && (
         <section className="card section">
-          <h2>검색 결과 ({records.length}건)</h2>
+          <h2>{role === 'user' ? '중개기록' : '검색 결과'} ({records.length}건)</h2>
 
           <div style={{ display: 'grid', gap: 12 }}>
             {records.map((item, index) => {
@@ -399,7 +426,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
                     중개자: {personName(ticket, 'broker')}
                   </div>
                   <div className="muted" style={{ marginTop: 8, fontSize: 12 }}>
-                    채팅 {item.messages?.length || 0}개 · 클릭하여 상세 기록 확인
+                    {role === 'user' ? '클릭하여 거래기록 확인' : `채팅 ${item.messages?.length || 0}개 · 클릭하여 상세 기록 확인`}
                   </div>
                 </button>
               );
@@ -428,12 +455,14 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
                 <small>구매자</small>
                 <strong>{val(buyer, 'real_name', 'name', 'username', 'nickname')}</strong>
                 <small>Discord ID: {personId(t, 'buyer')}</small>
+                {role !== 'user' && <small>전화번호: {personPhone(buyer)}</small>}
               </div>
 
               <div className="field">
                 <small>판매자</small>
                 <strong>{val(seller, 'real_name', 'name', 'username', 'nickname')}</strong>
                 <small>Discord ID: {personId(t, 'seller')}</small>
+                {role !== 'user' && <small>전화번호: {personPhone(seller)}</small>}
               </div>
 
               <div className="field">
@@ -444,7 +473,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
             </div>
           </section>
 
-          <section className="card section">
+          {role !== 'user' && <section className="card section">
             <h2>채팅 내역 ({record.messages.length}개)</h2>
 
             {record.messages.length ? (
@@ -478,7 +507,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
             ) : (
               <div className="empty">저장된 채팅 내역이 없습니다.</div>
             )}
-          </section>
+          </section>}
 
           <section className="card section">
             <h2>거래 정리</h2>
@@ -495,7 +524,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
       </>}
 
       <p className="footer">
-        로그인 계정: {email} · {role === 'admin' ? '관리자 전체 조회 권한' : '본인 중개 기록만 조회 가능'}
+        로그인 계정: {email} · {role === 'admin' ? '관리자 전체 권한' : role === 'broker' ? '담당 중개기록 조회 권한' : '본인 참여 중개기록 조회 권한'}
       </p>
     </main>
   );
