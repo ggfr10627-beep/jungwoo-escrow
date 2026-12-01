@@ -16,7 +16,7 @@ export async function GET() {
   if (session?.role !== 'admin') return NextResponse.json({ error: '관리자만 계정을 관리할 수 있습니다.' }, { status: 403 });
   try {
     const db = getAdminClient();
-    const { data, error } = await db.from('broker_accounts').select('username, discord_user_id, is_active, created_at').order('created_at', { ascending: false });
+    const { data, error } = await db.from('broker_accounts').select('username, discord_user_id, account_type, is_active, created_at').order('created_at', { ascending: false });
     if (error) throw error;
     return NextResponse.json({ accounts: data || [] }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
@@ -33,6 +33,8 @@ export async function POST(req: Request) {
     const username = String(body.username || '').trim().toLowerCase();
     const password = String(body.password || '');
     const discordUserId = String(body.discordUserId || '').trim();
+    const accountType = String(body.accountType || 'broker');
+    if (accountType !== 'broker' && accountType !== 'user') return NextResponse.json({ error: '계정 유형을 선택해 주세요.' }, { status: 400 });
     if (!/^[a-z0-9][a-z0-9_-]{2,29}$/.test(username)) return NextResponse.json({ error: '아이디는 영문 소문자, 숫자, _ 또는 - 조합 3~30자로 입력해 주세요.' }, { status: 400 });
     if (password.length < 8 || password.length > 72) return NextResponse.json({ error: '비밀번호는 8~72자로 입력해 주세요.' }, { status: 400 });
     if (!/^\d{5,25}$/.test(discordUserId)) return NextResponse.json({ error: '디스코드 사용자 ID는 숫자 5~25자리로 입력해 주세요.' }, { status: 400 });
@@ -45,14 +47,14 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: message.includes('already') ? '이미 사용 중인 아이디입니다.' : message }, { status: 400 });
     }
     authUserId = created.data.user.id;
-    const inserted = await db.from('broker_accounts').insert({ auth_user_id: authUserId, username, discord_user_id: discordUserId, is_active: true });
+    const inserted = await db.from('broker_accounts').insert({ auth_user_id: authUserId, username, discord_user_id: discordUserId, account_type: accountType, is_active: true });
     if (inserted.error) {
       await db.auth.admin.deleteUser(authUserId);
       authUserId = null;
       const message = inserted.error.message;
       return NextResponse.json({ error: message.includes('duplicate') ? '이미 등록된 아이디 또는 디스코드 ID입니다.' : `계정 정보 저장 실패: ${message}` }, { status: 400 });
     }
-    return NextResponse.json({ success: true, account: { username, discord_user_id: discordUserId, is_active: true } });
+    return NextResponse.json({ success: true, account: { username, discord_user_id: discordUserId, account_type: accountType, is_active: true } });
   } catch (error) {
     if (authUserId) {
       try { await getAdminClient().auth.admin.deleteUser(authUserId); } catch { /* best-effort rollback */ }
