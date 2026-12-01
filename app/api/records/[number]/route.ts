@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { isAllowedAdmin } from '@/lib/admin';
+import { getCurrentSession } from '@/lib/admin';
 import { createClient } from '@supabase/supabase-js';
 
 export const dynamic = 'force-dynamic';
@@ -8,9 +8,9 @@ export async function GET(
   _req: Request,
   { params }: { params: Promise<{ number: string }> }
 ) {
-  const allowed = await isAllowedAdmin();
+  const session = await getCurrentSession();
 
-  if (!allowed) {
+  if (!session) {
     return NextResponse.json(
       { error: '접근 권한이 없습니다.' },
       { status: 403 }
@@ -47,21 +47,23 @@ export async function GET(
   let ticket: any = null;
   let ticketError: any = null;
 
-  const direct = await db
+  let directQuery = db
     .from('escrow_tickets')
     .select('*')
-    .eq('transaction_id', searchNumber)
-    .maybeSingle();
+    .eq('transaction_id', searchNumber);
+  if (session.role === 'broker') directQuery = directQuery.eq('admin_id', session.discordUserId);
+  const direct = await directQuery.maybeSingle();
 
   ticket = direct.data;
   ticketError = direct.error;
 
   if (!ticket) {
-    const nested = await db
+    let nestedQuery = db
       .from('escrow_tickets')
       .select('*')
-      .filter('ticket_data->>transaction_id', 'eq', searchNumber)
-      .maybeSingle();
+      .filter('ticket_data->>transaction_id', 'eq', searchNumber);
+    if (session.role === 'broker') nestedQuery = nestedQuery.eq('admin_id', session.discordUserId);
+    const nested = await nestedQuery.maybeSingle();
 
     ticket = nested.data;
     ticketError = nested.error || ticketError;
