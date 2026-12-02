@@ -387,8 +387,8 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
             <div className="performance-type-grid" style={{gridTemplateColumns:'repeat(2,minmax(0,1fr))'}}>
               <div className="field"><small>이번 달 총합</small><strong>{memberPerformance.currentCount}회</strong></div>
               <div className="field"><small>이번 달 수입</small><strong>{Number(memberPerformance.currentIncome || 0).toLocaleString('ko-KR')}원</strong></div>
-              <div className="field"><small>저번 달 대비 횟수</small><strong>{memberPerformance.countChange > 0 ? '↑ +' : memberPerformance.countChange < 0 ? '↓ ' : ''}{memberPerformance.countChange}회</strong></div>
-              <div className="field"><small>저번 달 대비 수익</small><strong>{memberPerformance.incomeChange > 0 ? '↑ +' : memberPerformance.incomeChange < 0 ? '↓ ' : ''}{Number(memberPerformance.incomeChange || 0).toLocaleString('ko-KR')}원</strong></div>
+              <div className="field"><small>저번 달 대비 횟수</small><strong style={{color:memberPerformance.countChange > 0 ? '#16803c' : memberPerformance.countChange < 0 ? '#b42318' : '#758098'}}>{memberPerformance.countChange > 0 ? '↑ +' : memberPerformance.countChange < 0 ? '↓ ' : ''}{memberPerformance.countChange === 0 ? '변동 없음' : memberPerformance.countChange + '회'}</strong></div>
+              <div className="field"><small>저번 달 대비 수익</small><strong style={{color:memberPerformance.incomeChange > 0 ? '#16803c' : memberPerformance.incomeChange < 0 ? '#b42318' : '#758098'}}>{memberPerformance.incomeChange > 0 ? '↑ +' : memberPerformance.incomeChange < 0 ? '↓ ' : ''}{memberPerformance.incomeChange === 0 ? '변동 없음' : Number(memberPerformance.incomeChange || 0).toLocaleString('ko-KR') + '원'}</strong></div>
             </div>
             <div style={{display:'flex',justifyContent:'flex-end',marginTop:14}}>
               <button type="button" onClick={() => setPage('performance-calendar')}>상세보기</button>
@@ -398,11 +398,11 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
           {performanceBusy && <div className="empty">전체 실적 불러오는 중...</div>}
           {performanceError && <p className="error">{performanceError}</p>}
           {overallPerformance && <>
+            <h2 style={{marginTop:24}}>전체 실적 현황</h2>
             <p className="muted">{overallPerformance.services.month} 완료 기준</p>
             <div className="performance-type-grid">
-              <div className="field"><small>이번 달 전체 횟수</small><strong>{Number(overallPerformance.broker.count || 0) + Number(overallPerformance.services.count || 0)}회</strong></div>
-              <div className="field"><small>이번 달 전체 수익</small><strong>{(Number(overallPerformance.broker.totalFee || 0) + Number(overallPerformance.services.totalIncome || 0)).toLocaleString('ko-KR')}원</strong></div>
-              <div className="field"><small>지난달 대비 횟수</small><strong>{Number(overallPerformance.broker.comparison?.countChange || 0) + Number(overallPerformance.services.count || 0) - Number(overallPerformance.services.previousCount || 0)}회</strong></div>
+              <div className="field"><small>전체 이번 달 횟수</small><strong>{Number(overallPerformance.broker.count || 0) + Number(overallPerformance.services.count || 0)}회</strong></div>
+              <div className="field"><small>전체 이번 달 수익</small><strong>{(Number(overallPerformance.broker.totalFee || 0) + Number(overallPerformance.services.totalIncome || 0)).toLocaleString('ko-KR')}원</strong></div>
             </div>
             <h2 style={{marginTop:20}}>서비스별 이번 달 실적</h2>
             <div style={{display:'grid', gap:9}}>
