@@ -70,7 +70,7 @@ export async function PATCH(req: Request) {
     const body = await req.json();
     const username = String(body.username || '').trim().toLowerCase();
     const discordUserId = String(body.discordUserId || '').trim();
-    if (!/^[a-z0-9][a-z0-9_-]{2,29}$/.test(username) || !/^\\d{5,25}$/.test(discordUserId)) {
+    if (!/^[a-z0-9][a-z0-9_-]{2,29}$/.test(username) || !/^\d{5,25}$/.test(discordUserId)) {
       return NextResponse.json({ error: '로그인 아이디와 숫자 5~25자리 디스코드 ID를 확인해 주세요.' }, { status: 400 });
     }
     const db = getAdminClient();
