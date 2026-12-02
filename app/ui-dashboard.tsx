@@ -26,6 +26,8 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
   const [accountError, setAccountError] = useState('');
   const [accountNotice, setAccountNotice] = useState('');
   const [accountBusy, setAccountBusy] = useState(false);
+  const [editingBrokerUsername, setEditingBrokerUsername] = useState<string | null>(null);
+  const [editingBrokerDiscordId, setEditingBrokerDiscordId] = useState('');
 
   async function loadBrokerAccounts() {
     if (role !== 'admin') return;
@@ -55,17 +57,48 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
     finally { setAccountBusy(false); }
   }
 
-  async function toggleBrokerAccount(account: any) {
+  function startEditBrokerAccount(account: any) {
+    setEditingBrokerUsername(account.username);
+    setEditingBrokerDiscordId(String(account.discord_user_id || ''));
+    setAccountError('');
+    setAccountNotice('');
+  }
+
+  async function saveBrokerDiscordId(username: string) {
     setAccountBusy(true); setAccountError(''); setAccountNotice('');
     try {
       const response = await fetch('/api/broker-accounts', {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: account.username, isActive: !account.is_active })
+        body: JSON.stringify({ username, discordUserId: editingBrokerDiscordId.trim() })
       });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || '계정 상태 변경에 실패했습니다.');
-      setBrokerAccounts(current => current.map(item => item.username === account.username ? { ...item, is_active: !account.is_active } : item));
-    } catch (err) { setAccountError(err instanceof Error ? err.message : '계정 상태 변경에 실패했습니다.'); }
+      if (!response.ok) throw new Error(result.error || '디스코드 ID 수정에 실패했습니다.');
+      setBrokerAccounts(current => current.map(item => item.username === username ? { ...item, discord_user_id: editingBrokerDiscordId.trim() } : item));
+      setEditingBrokerUsername(null);
+      setEditingBrokerDiscordId('');
+      setAccountNotice(`${username} 계정의 디스코드 ID를 수정했습니다.`);
+    } catch (err) { setAccountError(err instanceof Error ? err.message : '디스코드 ID 수정에 실패했습니다.'); }
+    finally { setAccountBusy(false); }
+  }
+
+  async function deleteBrokerAccount(account: any) {
+    const confirmed = window.confirm(`정말 '${account.username}' 계정을 삭제할까요?\\n\\n로그인 계정은 삭제되며, 기존 거래 기록과 실적 기록은 보존됩니다. 이 작업은 되돌릴 수 없습니다.`);
+    if (!confirmed) return;
+    setAccountBusy(true); setAccountError(''); setAccountNotice('');
+    try {
+      const response = await fetch('/api/broker-accounts', {
+        method: 'DELETE', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: account.username })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || '계정 삭제에 실패했습니다.');
+      setBrokerAccounts(current => current.filter(item => item.username !== account.username));
+      if (editingBrokerUsername === account.username) {
+        setEditingBrokerUsername(null);
+        setEditingBrokerDiscordId('');
+      }
+      setAccountNotice(`${account.username} 계정을 삭제했습니다. 기존 거래·실적 기록은 유지됩니다.`);
+    } catch (err) { setAccountError(err instanceof Error ? err.message : '계정 삭제에 실패했습니다.'); }
     finally { setAccountBusy(false); }
   }
 
@@ -239,7 +272,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
           {accountError && <p className="error">{accountError}</p>}
           {accountNotice && <p className="success">{accountNotice}</p>}
           <h2 style={{marginTop:24}}>등록된 계정</h2>
-          {brokerAccounts.length === 0 ? <div className="empty">{accountBusy ? '불러오는 중...' : '등록된 계정이 없습니다. 목록 새로고침을 눌러 확인하세요.'}</div> : <div className="account-list">{brokerAccounts.map(account => <div className="field account-row" key={account.username}><div><strong>{account.username}</strong><small>Discord ID: {account.discord_user_id}</small><small>유형: {account.account_type === 'user' ? '일반 이용자' : '중개인'}</small><small>{account.is_active ? '활성' : '비활성'}</small></div><button type="button" className="secondary" disabled={accountBusy} onClick={() => void toggleBrokerAccount(account)}>{account.is_active ? '로그인 차단' : '활성화'}</button></div>)}</div>}
+          {brokerAccounts.length === 0 ? <div className="empty">{accountBusy ? '불러오는 중...' : '등록된 계정이 없습니다. 목록 새로고침을 눌러 확인하세요.'}</div> : <div className="account-list">{brokerAccounts.map(account => <div className="field account-row" key={account.username}><div className="account-details"><strong>{account.username}</strong><small>Discord ID: {account.discord_user_id}</small><small>유형: {account.account_type === 'user' ? '일반 이용자' : '중개인'}</small><small>{account.is_active ? '활성' : '비활성'}</small></div>{editingBrokerUsername === account.username ? <div className="account-edit"><label>디스코드 사용자 ID<input value={editingBrokerDiscordId} onChange={e => setEditingBrokerDiscordId(e.target.value)} inputMode="numeric" minLength={5} maxLength={25} placeholder="숫자 Discord ID" /></label><div className="account-actions"><button type="button" disabled={accountBusy} onClick={() => void saveBrokerDiscordId(account.username)}>저장</button><button type="button" className="secondary" disabled={accountBusy} onClick={() => { setEditingBrokerUsername(null); setEditingBrokerDiscordId(''); }}>취소</button></div></div> : <div className="account-actions"><button type="button" className="secondary" disabled={accountBusy} onClick={() => startEditBrokerAccount(account)}>수정</button><button type="button" className="danger-button" disabled={accountBusy} onClick={() => void deleteBrokerAccount(account)}>삭제</button></div>}</div>)}</div>}
         </section>}
         </>
       )}
