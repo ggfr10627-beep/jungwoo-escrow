@@ -28,9 +28,10 @@ function sign(value: string) {
 }
 
 export function verifyAdminCredentials(username: string, password: string) {
-  const u = process.env.ADMIN_USERNAME;
+  // Normalize the configured admin username the same way as the login API input.
+  const u = process.env.ADMIN_USERNAME?.trim().toLowerCase();
   const p = process.env.ADMIN_PASSWORD;
-  return !!u && !!p && safeEqual(username, u) && safeEqual(password, p);
+  return !!u && !!p && safeEqual(username.trim().toLowerCase(), u) && safeEqual(password, p);
 }
 
 export async function createSession(session: Session) {
