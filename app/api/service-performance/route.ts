@@ -26,14 +26,16 @@ export async function GET() {
 
   const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
   const bounds = monthBounds();
-  // Supabase REST 기본 반환 개수 제한에 걸려 월별 실적이 누락되지 않도록 페이지 단위로 전부 조회합니다.
   const rows: any[] = [];
   for (let offset = 0; offset < 50000; offset += 1000) {
-    const result = await db.from('service_records').select('service, price_won, completed_at, admin_discord_id')
+    const result = await db.from('service_records').select('service, subtype, price_won, completed_at, admin_discord_id')
       .eq('status', 'completed').gte('completed_at', bounds.previousStart.toISOString())
       .lt('completed_at', bounds.end.toISOString()).order('completed_at', { ascending: false })
       .range(offset, offset + 999);
-    if (result.error) return NextResponse.json({ error: '서비스 실적 조회 실패: ' + result.error.message }, { status: 500 });
+    if (result.error) {
+      console.error('[service-performance] query failed:', result.error.message);
+      return NextResponse.json({ error: '서비스 실적 조회 실패: ' + result.error.message }, { status: 500 });
+    }
     rows.push(...(result.data || []));
     if (!result.data || result.data.length < 1000) break;
   }
@@ -50,6 +52,25 @@ export async function GET() {
     }
     return [...map.values()];
   };
+  const situkRows = current.filter(row => row.service === '시측');
+  const situkSubtypes: Record<string, {count:number;totalIncome:number}> = {
+    '대필': {count:0,totalIncome:0}, '고번': {count:0,totalIncome:0}
+  };
+  const admins = new Map<string, {adminDiscordId:string;count:number;totalIncome:number;daepilCount:number;gobunCount:number}>();
+  for (const row of situkRows) {
+    const subtype = String(row.subtype || '');
+    if (situkSubtypes[subtype]) {
+      situkSubtypes[subtype].count += 1;
+      situkSubtypes[subtype].totalIncome += Number(row.price_won || 0);
+    }
+    const id = String(row.admin_discord_id || '담당자 정보 없음');
+    const item = admins.get(id) || {adminDiscordId:id,count:0,totalIncome:0,daepilCount:0,gobunCount:0};
+    item.count += 1;
+    item.totalIncome += Number(row.price_won || 0);
+    if (subtype === '대필') item.daepilCount += 1;
+    if (subtype === '고번') item.gobunCount += 1;
+    admins.set(id,item);
+  }
   const currentByService = summarize(current);
   const previousByService = summarize(previous);
   return NextResponse.json({
@@ -61,6 +82,8 @@ export async function GET() {
     services: currentByService.map(item => {
       const old = previousByService.find(row => row.service === item.service)!;
       return { ...item, countChange: item.count - old.count, incomeChange: item.totalIncome - old.totalIncome };
-    })
+    }),
+    situkSubtypes,
+    situkByAdmin: [...admins.values()].sort((a,b) => b.totalIncome-a.totalIncome)
   }, { headers: { 'Cache-Control': 'no-store' } });
 }
