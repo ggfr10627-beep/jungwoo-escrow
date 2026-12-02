@@ -13,7 +13,12 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [searchType, setSearchType] = useState<'name' | 'discord'>('name');
-  const [page, setPage] = useState<'home' | 'menu' | 'broker-records' | 'situk-records' | 'broker-performance' | 'situk-performance'>('home');
+  const [page, setPage] = useState<'home' | 'menu' | 'broker-records' | 'situk-records' | 'broker-performance' | 'situk-performance' | 'service-records'>('home');
+  const [selectedService, setSelectedService] = useState('시측');
+  const [serviceRows, setServiceRows] = useState<any[]>([]);
+  const [serviceSearchId, setServiceSearchId] = useState('');
+  const [serviceError, setServiceError] = useState('');
+  const [serviceBusy, setServiceBusy] = useState(false);
   const [situkType, setSitukType] = useState<'all' | '대필' | '고번'>('all');
   const [performance, setPerformance] = useState<any>(null);
   const [performanceError, setPerformanceError] = useState('');
@@ -117,6 +122,29 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
       setPerformance(result);
     } catch (error) { setPerformanceError(error instanceof Error ? error.message : '실적 조회에 실패했습니다.'); }
     finally { setPerformanceBusy(false); }
+  }
+
+
+  async function loadServiceRecords(service: string, discordId = '') {
+    setServiceBusy(true); setServiceError(''); setServiceRows([]);
+    try {
+      const params = new URLSearchParams({ service });
+      if (discordId.trim()) params.set('discordId', discordId.trim());
+      const response = await fetch('/api/service-records?' + params.toString(), { cache: 'no-store' });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || '서비스 기록을 불러오지 못했습니다.');
+      setServiceRows(result.records || []);
+      if (!(result.records || []).length) setServiceError('검색된 기록이 없습니다.');
+    } catch (err) {
+      setServiceError(err instanceof Error ? err.message : '서비스 기록을 불러오지 못했습니다.');
+    } finally { setServiceBusy(false); }
+  }
+
+  function openServiceRecords(service: string) {
+    setSelectedService(service);
+    setServiceSearchId('');
+    setPage('service-records');
+    void loadServiceRecords(service);
   }
 
   async function search(e: React.FormEvent) {
@@ -255,8 +283,12 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
               <span className="home-menu-description">실적 확인하기</span>
             </button>
             <div className="home-record-buttons">
-              <button type="button" className="home-record-button" onClick={() => setPage('broker-records')}>중개기록</button>
-              <button type="button" className="home-record-button" onClick={() => setPage('situk-records')}>시측기록</button>
+              {['중개', '시측', '대판', '대필', '댈현', '커미션', '카톡'].map(service => (
+                <button key={service} type="button" className="home-record-button"
+                  onClick={() => service === '중개' ? setPage('broker-records') : openServiceRecords(service)}>
+                  {service}기록
+                </button>
+              ))}
             </div>
           </section>
         )}
@@ -285,6 +317,31 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
             <button type="button" onClick={() => { setPage('broker-performance'); void loadPerformance(); }}>중개실적</button>
             <button type="button" onClick={() => setPage('situk-performance')}>시측실적</button>
           </div>
+        </section>
+      )}
+
+      {role !== 'user' && page === 'service-records' && (
+        <section className="card">
+          <h1>{selectedService}기록</h1>
+          <p className="muted">디스코드 사용자 ID로 해당 서비스 기록을 조회합니다.</p>
+          <form className="search" onSubmit={e => { e.preventDefault(); void loadServiceRecords(selectedService, serviceSearchId); }}>
+            <input value={serviceSearchId} onChange={e => setServiceSearchId(e.target.value)} placeholder="디스코드 사용자 ID (비우면 전체)" />
+            <button type="submit" disabled={serviceBusy}>{serviceBusy ? '조회 중...' : '검색'}</button>
+          </form>
+          {serviceError && <p className="error">{serviceError}</p>}
+          {serviceBusy ? <div className="empty">기록 불러오는 중...</div> : serviceRows.length ? (
+            <div style={{display:'grid', gap:10, marginTop:18}}>
+              {serviceRows.map((row:any) => (
+                <div className="field" key={row.id}>
+                  <strong>{row.service}{row.subtype ? ' · ' + row.subtype : ''}</strong>
+                  <small>{row.completed_at ? new Date(row.completed_at).toLocaleString('ko-KR') : '완료일 정보 없음'}</small>
+                  <span>이용자 Discord ID: {row.discord_user_id}</span>
+                  <span>담당자 Discord ID: {row.admin_discord_id || '정보 없음'}</span>
+                  <strong>{Number(row.price_won || 0).toLocaleString('ko-KR')}원</strong>
+                </div>
+              ))}
+            </div>
+          ) : !serviceError ? <div className="empty">표시할 기록이 없습니다.</div> : null}
         </section>
       )}
 
