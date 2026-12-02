@@ -5,8 +5,11 @@
 ## 준비
 
 1. Supabase SQL Editor에서 `supabase/migrations/202612020001_service_records.sql` 내용을 실행합니다.
-2. Vercel 환경 변수에 `SERVICE_BOT_INGEST_SECRET`을 등록합니다.
-3. 디스코드 봇에도 같은 비밀값을 환경 변수로 등록합니다. 비밀값을 코드나 채팅에 직접 적지 마세요.
+2. Vercel 환경 변수에 봇별 비밀값을 등록합니다.
+   - 기존 중개봇: `SERVICE_BOT_INGEST_SECRET`
+   - 대필/대판/댈현/시측 등 서비스 봇: `SERVICE_BOT_INGEST_SECRET_2`
+3. 각 Discord 봇에는 자기 환경 변수에 해당하는 비밀값을 설정합니다. 두 봇의 키는 서로 달라도 되며, 기존 중개봇 키를 교체할 필요가 없습니다. 비밀값을 코드 저장소나 채팅에 직접 올리지 마세요.
+4. 환경 변수를 추가하거나 변경했다면 Vercel Production 배포를 새로 실행해야 합니다.
 
 ## 봇에서 기록 전송
 
@@ -14,7 +17,7 @@
 
 - Method: `POST`
 - URL: `https://jungwoo-escrow.vercel.app/api/service-records`
-- Header: `Authorization: Bearer <SERVICE_BOT_INGEST_SECRET>`
+- Header: `Authorization: Bearer <해당 봇에 지정한 비밀값>`
 - Header: `Content-Type: application/json`
 
 예시 본문:

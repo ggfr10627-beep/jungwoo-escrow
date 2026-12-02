@@ -16,8 +16,14 @@ function dbClient() {
 
 // Bot -> website ingestion. The bot sends the final, ticket-time price in KRW.
 export async function POST(req: Request) {
-  const secret = process.env.SERVICE_BOT_INGEST_SECRET;
-  if (!secret || req.headers.get('authorization') !== `Bearer ${secret}`) {
+  // Keep the existing key for the brokerage bot and accept the separate key
+  // for the additional service bot. Neither key needs to be replaced.
+  const acceptedSecrets = [
+    process.env.SERVICE_BOT_INGEST_SECRET,
+    process.env.SERVICE_BOT_INGEST_SECRET_2,
+  ].filter((value): value is string => Boolean(value));
+  const authorization = req.headers.get('authorization');
+  if (!authorization || !acceptedSecrets.some(secret => authorization === `Bearer ${secret}`)) {
     return NextResponse.json({ error: '인증에 실패했습니다.' }, { status: 401 });
   }
 
