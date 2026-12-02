@@ -26,12 +26,17 @@ export async function GET() {
 
   const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
   const bounds = monthBounds();
-  const result = await db.from('service_records').select('service, price_won, completed_at, admin_discord_id')
-    .eq('status', 'completed').gte('completed_at', bounds.previousStart.toISOString())
-    .lt('completed_at', bounds.end.toISOString()).order('completed_at', { ascending: false });
-  if (result.error) return NextResponse.json({ error: '서비스 실적 조회 실패: ' + result.error.message }, { status: 500 });
-
-  const rows = result.data || [];
+  // Supabase REST 기본 반환 개수 제한에 걸려 월별 실적이 누락되지 않도록 페이지 단위로 전부 조회합니다.
+  const rows: any[] = [];
+  for (let offset = 0; offset < 50000; offset += 1000) {
+    const result = await db.from('service_records').select('service, price_won, completed_at, admin_discord_id')
+      .eq('status', 'completed').gte('completed_at', bounds.previousStart.toISOString())
+      .lt('completed_at', bounds.end.toISOString()).order('completed_at', { ascending: false })
+      .range(offset, offset + 999);
+    if (result.error) return NextResponse.json({ error: '서비스 실적 조회 실패: ' + result.error.message }, { status: 500 });
+    rows.push(...(result.data || []));
+    if (!result.data || result.data.length < 1000) break;
+  }
   const current = rows.filter(row => row.completed_at && new Date(row.completed_at) >= bounds.start);
   const previous = rows.filter(row => row.completed_at && new Date(row.completed_at) < bounds.start);
   const summarize = (items: any[]) => {
