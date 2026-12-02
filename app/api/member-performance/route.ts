@@ -46,7 +46,7 @@ function feeNumber(ticket: any): number {
 async function fetchTickets(db: any, discordId: string, start: Date, end: Date) {
   const rows: any[] = [];
   for (let offset = 0; offset < 50000; offset += 1000) {
-    const result = await db.from('escrow_tickets').select('channel_id, transaction_id, ticket_data, brokerage_fee, broker_id, created_at')
+    const result = await db.from('escrow_tickets').select('channel_id, transaction_id, ticket_data, broker_id, created_at')
       .eq('broker_id', discordId).gte('created_at', start.toISOString()).lt('created_at', end.toISOString())
       .order('created_at', { ascending: true }).range(offset, offset + 999);
     if (result.error) throw new Error('중개 실적 조회 실패: ' + result.error.message);
