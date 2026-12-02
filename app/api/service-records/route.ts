@@ -35,7 +35,9 @@ export async function POST(req: Request) {
   const service = String(body.service || '') as ServiceName;
   const sourceTicketId = String(body.source_ticket_id || '').trim();
   const discordUserId = String(body.discord_user_id || '').trim();
-  const priceWon = Number(body.price_won);
+  // 댈현은 1회당 고정 수익 500원입니다. 고객의 현질 금액이나
+  // 봇 측 단위 변환 오류가 수익으로 저장되지 않도록 서버에서 강제합니다.
+  const priceWon = service === '댈현' ? 500 : Number(body.price_won);
   if (!SERVICES.includes(service) || !sourceTicketId || !discordUserId ||
       !Number.isSafeInteger(priceWon) || priceWon < 0) {
     return NextResponse.json({ error: '서비스, 티켓 ID, 이용자 Discord ID, 원화 가격을 확인해 주세요.' }, { status: 400 });
