@@ -156,12 +156,15 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
   }
 
 
-  async function loadOverallPerformance() {
+  async function loadOverallPerformance(discordId = performanceDiscordId) {
     setPerformanceBusy(true); setPerformanceError('');
     try {
+      const params = new URLSearchParams();
+      if (role === 'admin') params.set('discordId', discordId.trim());
+      const suffix = '?' + params.toString();
       const responses = await Promise.all([
-        fetch('/api/performance', { cache: 'no-store' }),
-        fetch('/api/service-performance', { cache: 'no-store' })
+        fetch('/api/performance' + suffix, { cache: 'no-store' }),
+        fetch('/api/service-performance' + suffix, { cache: 'no-store' })
       ]);
       const data = await Promise.all(responses.map(response => response.json()));
       if (!responses[0].ok) throw new Error(data[0].error || '중개 실적 조회에 실패했습니다.');
@@ -334,7 +337,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
           </section>
         ) : (
           <section className="home-layout">
-            <button type="button" className="home-menu-button" onClick={() => { setPage('menu'); void loadOverallPerformance(); if (role === 'broker') void loadMemberPerformance(''); }}>
+            <button type="button" className="home-menu-button" onClick={() => { setPage('menu'); if (role === 'broker') { void loadMemberPerformance(''); void loadOverallPerformance(''); } }}>
               <span className="home-menu-title">메뉴</span>
               <span className="home-menu-description">실적 확인하기</span>
             </button>
@@ -370,7 +373,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
           <h1>실적 메뉴</h1>
           <p className="muted">조회할 실적을 선택해 주세요.</p>
           {role === 'admin' ? (
-            <form className="search" onSubmit={e => { e.preventDefault(); void loadMemberPerformance(performanceDiscordId); }}>
+            <form className="search" onSubmit={e => { e.preventDefault(); void loadMemberPerformance(performanceDiscordId); void loadOverallPerformance(performanceDiscordId); }}>
               <input value={performanceDiscordId} onChange={e => setPerformanceDiscordId(e.target.value)} inputMode="numeric" placeholder="실적을 조회할 디스코드 ID" minLength={5} maxLength={25} required />
               <button type="submit" disabled={memberPerformanceBusy}>{memberPerformanceBusy ? '조회 중...' : '실적 검색'}</button>
             </form>
