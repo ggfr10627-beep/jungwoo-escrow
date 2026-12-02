@@ -473,7 +473,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
             </div>
           </section>
 
-          {role !== 'user' && <section className="card section">
+          <section className="card section">
             <h2>채팅 내역 ({record.messages.length}개)</h2>
 
             {record.messages.length ? (
@@ -509,7 +509,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
             ) : (
               <div className="empty">저장된 채팅 내역이 없습니다.</div>
             )}
-          </section>}
+          </section>
 
           <section className="card section">
             <h2>입금 증빙 사진</h2>
