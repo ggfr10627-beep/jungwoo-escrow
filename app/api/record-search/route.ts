@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCurrentSession } from '@/lib/admin';
 import { createClient } from '@supabase/supabase-js';
+import { addSignedStorageUrls, redactPhoneText } from '@/lib/record-media';
 
 export const dynamic = 'force-dynamic';
 function toObject(value: any): any {
@@ -72,18 +73,19 @@ export async function GET(req: Request) {
     const data = toObject(ticket.ticket_data); return ticket.transaction_id || data.transaction_id;
   }).filter(Boolean);
   const messages: any[] = [];
-  // 일반 이용자에게는 채팅 원문을 전달하지 않습니다. 기록 상세정보만 제공합니다.
-  if (session.role !== 'user') {
-    for (let i = 0; i < transactionIds.length; i += 500) {
-      const batch = transactionIds.slice(i, i + 500);
-      const result = await db.from('escrow_messages').select('*').in('transaction_id', batch).order('created_at', { ascending: true });
-      if (result.error) return NextResponse.json({ error: '채팅 내역 조회에 실패했습니다: ' + result.error.message }, { status: 500 });
-      messages.push(...(result.data || []));
-    }
+  for (let i = 0; i < transactionIds.length; i += 500) {
+    const batch = transactionIds.slice(i, i + 500);
+    const result = await db.from('escrow_messages').select('*').in('transaction_id', batch).order('created_at', { ascending: true });
+    if (result.error) return NextResponse.json({ error: '채팅 내역 조회에 실패했습니다: ' + result.error.message }, { status: 500 });
+    messages.push(...(result.data || []));
   }
-  const records = matched.map(ticket => {
+  const records = await Promise.all(matched.map(async ticket => {
     const data = toObject(ticket.ticket_data); const transactionId = ticket.transaction_id || data.transaction_id;
-    return { ticket: session.role === 'user' ? hidePhones(ticket) : ticket, messages: session.role === 'user' ? [] : messages.filter(message => message.transaction_id === transactionId) };
-  });
+    const rawTicket = session.role === 'user' ? hidePhones(ticket) : ticket;
+    const rawMessages = messages.filter(message => message.transaction_id === transactionId);
+    const safeMessages = session.role === 'user' ? redactPhoneText(rawMessages) : rawMessages;
+    const [ticketWithImages, messagesWithImages] = await Promise.all([addSignedStorageUrls(db, rawTicket), addSignedStorageUrls(db, safeMessages)]);
+    return { ticket: ticketWithImages, messages: messagesWithImages };
+  }));
   return NextResponse.json({ records, total: records.length }, { headers: { 'Cache-Control': 'no-store' } });
 }
