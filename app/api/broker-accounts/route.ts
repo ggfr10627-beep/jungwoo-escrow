@@ -35,7 +35,7 @@ export async function POST(req: Request) {
     const discordUserId = String(body.discordUserId || '').trim();
     const accountType = String(body.accountType || 'broker');
     if (accountType !== 'broker' && accountType !== 'user') return NextResponse.json({ error: '계정 유형을 선택해 주세요.' }, { status: 400 });
-    if (!/^[a-z0-9][a-z0-9_-]{2,29}$/.test(username)) return NextResponse.json({ error: '아이디는 영문 소문자, 숫자, _ 또는 - 조합 3~30자로 입력해 주세요.' }, { status: 400 });
+    if (!/^[a-z0-9](?:[a-z0-9_-]|\\.(?=[a-z0-9_-])){2,29}$/.test(username)) return NextResponse.json({ error: '아이디는 영문 소문자, 숫자, _, -, . 조합 3~30자로 입력해 주세요.' }, { status: 400 });
     if (password.length < 8 || password.length > 72) return NextResponse.json({ error: '비밀번호는 8~72자로 입력해 주세요.' }, { status: 400 });
     if (!/^\d{5,25}$/.test(discordUserId)) return NextResponse.json({ error: '디스코드 사용자 ID는 숫자 5~25자리로 입력해 주세요.' }, { status: 400 });
 
@@ -70,8 +70,8 @@ export async function PATCH(req: Request) {
     const body = await req.json();
     const username = String(body.username || '').trim().toLowerCase();
     const discordUserId = String(body.discordUserId || '').trim();
-    if (!/^[a-z0-9][a-z0-9_-]{2,29}$/.test(username) || !/^\d{5,25}$/.test(discordUserId)) {
-      return NextResponse.json({ error: '로그인 아이디와 숫자 5~25자리 디스코드 ID를 확인해 주세요.' }, { status: 400 });
+    if (!/^[a-z0-9](?:[a-z0-9_-]|\\.(?=[a-z0-9_-])){2,29}$/.test(username) || !/^\d{5,25}$/.test(discordUserId)) {
+      return NextResponse.json({ error: '로그인 아이디(영문 소문자, 숫자, _, -, . 조합 3~30자)와 숫자 5~25자리 디스코드 ID를 확인해 주세요.' }, { status: 400 });
     }
     const db = getAdminClient();
     const { data, error } = await db.from('broker_accounts')
@@ -98,7 +98,7 @@ export async function DELETE(req: Request) {
   try {
     const body = await req.json();
     const username = String(body.username || '').trim().toLowerCase();
-    if (!/^[a-z0-9][a-z0-9_-]{2,29}$/.test(username)) {
+    if (!/^[a-z0-9](?:[a-z0-9_-]|\\.(?=[a-z0-9_-])){2,29}$/.test(username)) {
       return NextResponse.json({ error: '삭제할 로그인 아이디를 확인해 주세요.' }, { status: 400 });
     }
 
