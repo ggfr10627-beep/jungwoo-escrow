@@ -57,9 +57,14 @@ export async function POST(req: Request) {
       completed_at: body.status === 'cancelled' ? null : (body.completed_at || new Date().toISOString())
     };
     const result = await db.from('service_records').upsert(row, { onConflict: 'source_ticket_id' }).select('id').single();
-    if (result.error) return NextResponse.json({ error: '기록 저장 실패: ' + result.error.message }, { status: 500 });
+    if (result.error) {
+      console.error('[service-records] database upsert failed:', result.error.message);
+      return NextResponse.json({ error: '기록 저장 실패: ' + result.error.message }, { status: 500 });
+    }
+    console.info('[service-records] record accepted');
     return NextResponse.json({ ok: true, id: result.data.id });
   } catch (error) {
+    console.error('[service-records] POST failed:', error instanceof Error ? error.message : 'unknown error');
     return NextResponse.json({ error: error instanceof Error ? error.message : '서버 오류가 발생했습니다.' }, { status: 500 });
   }
 }
