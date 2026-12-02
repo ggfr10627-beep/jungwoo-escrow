@@ -22,6 +22,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
   const [situkType, setSitukType] = useState<'all' | '대필' | '고번'>('all');
   const [performance, setPerformance] = useState<any>(null);
   const [overallPerformance, setOverallPerformance] = useState<any>(null);
+  const [servicePerformance, setServicePerformance] = useState<any>(null);
   const [performanceError, setPerformanceError] = useState('');
   const [performanceBusy, setPerformanceBusy] = useState(false);
   const [brokerAccounts, setBrokerAccounts] = useState<any[]>([]);
@@ -160,6 +161,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
       if (!responses[0].ok) throw new Error(data[0].error || '중개 실적 조회에 실패했습니다.');
       if (!responses[1].ok) throw new Error(data[1].error || '서비스 실적 조회에 실패했습니다.');
       setOverallPerformance({ broker: data[0], services: data[1] });
+      setServicePerformance(data[1]);
     } catch (err) {
       setPerformanceError(err instanceof Error ? err.message : '전체 실적 조회에 실패했습니다.');
     } finally { setPerformanceBusy(false); }
@@ -357,6 +359,9 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
         <section className="card">
           <h1>{selectedService}기록</h1>
           <p className="muted">디스코드 사용자 ID로 해당 서비스 기록을 조회합니다.</p>
+          {selectedService === '시측' && <div className="type-tabs">
+            {(['all', '대필', '고번'] as const).map(type => <button type="button" key={type} className={situkType === type ? 'nav-active' : 'nav-button'} onClick={() => setSitukType(type)}>{type === 'all' ? '전체' : type}</button>)}
+          </div>}
           <form className="search" onSubmit={e => { e.preventDefault(); void loadServiceRecords(selectedService, serviceSearchId); }}>
             <input value={serviceSearchId} onChange={e => setServiceSearchId(e.target.value)} placeholder="디스코드 사용자 ID (비우면 전체)" />
             <button type="submit" disabled={serviceBusy}>{serviceBusy ? '조회 중...' : '검색'}</button>
@@ -364,7 +369,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
           {serviceError && <p className="error">{serviceError}</p>}
           {serviceBusy ? <div className="empty">기록 불러오는 중...</div> : serviceRows.length ? (
             <div style={{display:'grid', gap:10, marginTop:18}}>
-              {serviceRows.map((row:any) => (
+              {serviceRows.filter((row:any) => selectedService !== '시측' || situkType === 'all' || row.subtype === situkType).map((row:any) => (
                 <div className="field" key={row.id}>
                   <strong>{row.service}{row.subtype ? ' · ' + row.subtype : ''}</strong>
                   <small>{row.completed_at ? new Date(row.completed_at).toLocaleString('ko-KR') : '완료일 정보 없음'}</small>
@@ -412,12 +417,22 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
       {role !== 'user' && page === 'situk-performance' && (
         <section className="card">
           <h1>시측실적</h1>
-          <p className="muted">대필과 고번 실적을 각각 표시하고 두 유형의 합산 실적도 표시합니다.</p>
-          <div className="performance-type-grid">
-            <div className="field"><small>대필 실적</small><strong>데이터 연결 대기</strong></div>
-            <div className="field"><small>고번 실적</small><strong>데이터 연결 대기</strong></div>
-            <div className="field"><small>전체 합산</small><strong>데이터 연결 대기</strong></div>
-          </div>
+          <p className="muted">대필과 고번을 각각 표시하고 두 유형의 합산 실적도 표시합니다.</p>
+          {performanceBusy && <div className="empty">시측 실적 불러오는 중...</div>}
+          {performanceError && <p className="error">{performanceError}</p>}
+          {servicePerformance && (() => {
+            const situk = (servicePerformance.services || []).find((item:any) => item.service === '시측') || {count:0,totalIncome:0};
+            const subtypes = servicePerformance.situkSubtypes || {};
+            return <>
+              <div className="performance-type-grid">
+                <div className="field"><small>대필 실적</small><strong>{subtypes['대필']?.count || 0}회</strong><span>{Number(subtypes['대필']?.totalIncome || 0).toLocaleString('ko-KR')}원</span></div>
+                <div className="field"><small>고번 실적</small><strong>{subtypes['고번']?.count || 0}회</strong><span>{Number(subtypes['고번']?.totalIncome || 0).toLocaleString('ko-KR')}원</span></div>
+                <div className="field"><small>전체 합산</small><strong>{situk.count}회</strong><span>{Number(situk.totalIncome || 0).toLocaleString('ko-KR')}원</span></div>
+              </div>
+              <h2 style={{marginTop:20}}>담당자별 시측 실적</h2>
+              {(servicePerformance.situkByAdmin || []).length ? <div style={{display:'grid',gap:9}}>{servicePerformance.situkByAdmin.map((item:any) => <div className="field" key={item.adminDiscordId}><strong>{item.adminDiscordId}</strong><span>{item.count}회 · {Number(item.totalIncome || 0).toLocaleString('ko-KR')}원</span><small>대필 {item.daepilCount || 0}회 · 고번 {item.gobunCount || 0}회</small></div>)}</div> : <div className="empty">담당자별 실적 데이터가 없습니다.</div>}
+            </>;
+          })()}
         </section>
       )}
 
@@ -430,7 +445,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
               <button key={type} className={situkType === type ? 'nav-active' : 'nav-button'} onClick={() => setSitukType(type)}>{type === 'all' ? '전체' : type}</button>
             ))}
           </div>
-          <div className="empty">{situkType === 'all' ? '대필·고번 기록이 표시될 예정입니다.' : `${situkType} 기록이 표시될 예정입니다.`}<br />데이터 연결 대기</div>
+          <button type="button" onClick={() => openServiceRecords('시측')}>시측 기록 불러오기</button>
         </section>
       )}
 
