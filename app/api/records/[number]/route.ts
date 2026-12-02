@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCurrentSession } from '@/lib/admin';
 import { createClient } from '@supabase/supabase-js';
+import { addSignedStorageUrls, redactPhoneText } from '@/lib/record-media';
 
 export const dynamic = 'force-dynamic';
 function asObject(value: any): any {
@@ -50,10 +51,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ number:
     return NextResponse.json({ error: '담당 중개 거래만 조회할 수 있습니다.' }, { status: 404 });
   }
 
-  // 일반 이용자에게 전화번호와 채팅 원문을 제공하지 않습니다.
-  if (session.role === 'user') return NextResponse.json({ ticket: hidePhones(ticket), messages: [] }, { headers: { 'Cache-Control': 'no-store' } });
-
   const messageQuery = await db.from('escrow_messages').select('*').eq('transaction_id', searchNumber).order('created_at', { ascending: true });
   if (messageQuery.error) return NextResponse.json({ error: '중개 기록은 찾았지만 채팅 내역 조회에 실패했습니다: ' + messageQuery.error.message }, { status: 500 });
-  return NextResponse.json({ ticket, messages: messageQuery.data || [] }, { headers: { 'Cache-Control': 'no-store' } });
+  const safeTicket = session.role === 'user' ? hidePhones(ticket) : ticket;
+  const safeMessages = session.role === 'user' ? redactPhoneText(messageQuery.data || []) : (messageQuery.data || []);
+  const [ticketWithImages, messagesWithImages] = await Promise.all([addSignedStorageUrls(db, safeTicket), addSignedStorageUrls(db, safeMessages)]);
+  return NextResponse.json({ ticket: ticketWithImages, messages: messagesWithImages }, { headers: { 'Cache-Control': 'no-store' } });
 }

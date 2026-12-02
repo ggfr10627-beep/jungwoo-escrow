@@ -232,7 +232,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
           <form className="account-form" onSubmit={createBrokerAccount}>
             <label>로그인 아이디<input value={brokerUsername} onChange={e => setBrokerUsername(e.target.value)} placeholder="예: broker01" minLength={3} maxLength={30} required /></label>
             <label>초기 비밀번호<input type="password" value={brokerPassword} onChange={e => setBrokerPassword(e.target.value)} placeholder="8자 이상" minLength={8} maxLength={72} required /></label>
-            <label>계정 유형<select value={brokerAccountType} onChange={e => setBrokerAccountType(e.target.value as 'broker' | 'user')}><option value="broker">중개인</option><option value="user">일반 이용자</option></select></label>
+            <div className="account-type-field"><span>계정 유형</span><div className="account-type-buttons"><button type="button" className={brokerAccountType === 'broker' ? 'account-type-active' : 'account-type-inactive'} onClick={() => setBrokerAccountType('broker')}>중개인</button><button type="button" className={brokerAccountType === 'user' ? 'account-type-active' : 'account-type-inactive'} onClick={() => setBrokerAccountType('user')}>일반 이용자</button></div></div>
             <label>디스코드 사용자 ID<input value={brokerDiscordId} onChange={e => setBrokerDiscordId(e.target.value)} placeholder="숫자 Discord ID" minLength={5} maxLength={25} required /></label>
             <button type="submit" disabled={accountBusy}>{accountBusy ? '처리 중...' : '계정 등록'}</button>
           </form>
@@ -473,7 +473,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
             </div>
           </section>
 
-          {role !== 'user' && <section className="card section">
+          <section className="card section">
             <h2>채팅 내역 ({record.messages.length}개)</h2>
 
             {record.messages.length ? (
@@ -496,18 +496,47 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
                     </div>
 
                     {Array.isArray(m.attachments) &&
-                      m.attachments.map((a: any, i: number) => (
-                        <div key={i} className="muted" style={{ fontSize: 12, marginTop: 6 }}>
-                          첨부: {a.filename || '파일'} {a.url ? `· ${a.url}` : ''}
-                        </div>
-                      ))}
+                      m.attachments.map((a: any, i: number) => {
+                        const imageUrl = a.storage?.signed_url || a.signed_url || a.url || '';
+                        const isImage = (a.content_type || a.contentType || '').startsWith('image/') || /\.(png|jpe?g|gif|webp|bmp)(\?|$)/i.test(imageUrl);
+                        return <div key={i} className="message-attachment">
+                          {isImage && imageUrl ? <a href={imageUrl} target="_blank" rel="noreferrer"><img src={imageUrl} alt={a.filename || '채팅 첨부 이미지'} /></a> : <span>첨부: {a.filename || '파일'} {imageUrl ? <a href={imageUrl} target="_blank" rel="noreferrer">파일 열기</a> : ''}</span>}
+                        </div>;
+                      })}
                   </article>
                 ))}
               </div>
             ) : (
               <div className="empty">저장된 채팅 내역이 없습니다.</div>
             )}
-          </section>}
+          </section>
+
+          <section className="card section">
+            <h2>입금 증빙 사진</h2>
+            {(() => {
+              const found: { url: string; label: string }[] = [];
+              const seen = new Set<string>();
+              const walk = (value: any, key = '') => {
+                if (Array.isArray(value)) { value.forEach(item => walk(item, key)); return; }
+                if (!value || typeof value !== 'object') {
+                  if (typeof value === 'string' && /^https?:\/\//i.test(value) && /(image|photo|증빙|deposit|storage_images)/i.test(key) && !seen.has(value)) {
+                    seen.add(value); found.push({ url: value, label: key });
+                  }
+                  return;
+                }
+                if (value.storage?.signed_url) {
+                  const url = value.storage.signed_url;
+                  if (!seen.has(url)) { seen.add(url); found.push({ url, label: key || '증빙 사진' }); }
+                } else if (value.signed_url) {
+                  const url = value.signed_url;
+                  if (!seen.has(url)) { seen.add(url); found.push({ url, label: key || '증빙 사진' }); }
+                }
+                for (const [childKey, child] of Object.entries(value)) walk(child, childKey);
+              };
+              walk(t?.ticket_data || t);
+              return found.length ? <div className="evidence-gallery">{found.map((item, i) => <a key={i} href={item.url} target="_blank" rel="noreferrer"><img src={item.url} alt={item.label} /><small>{item.label.replaceAll('_', ' ')}</small></a>)}</div> : <div className="empty">저장된 입금 증빙 사진이 없습니다.</div>;
+            })()}
+          </section>
 
           <section className="card section">
             <h2>거래 정리</h2>
