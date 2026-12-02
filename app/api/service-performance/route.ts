@@ -17,7 +17,7 @@ function monthBounds(now = new Date()) {
   };
 }
 
-export async function GET() {
+export async function GET(req: Request) {
   const session = await getCurrentSession();
   if (!session || session.role === 'user') return NextResponse.json({ error: '서비스 실적 조회 권한이 없습니다.' }, { status: 403 });
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -25,11 +25,16 @@ export async function GET() {
   if (!url || !key) return NextResponse.json({ error: '서버 데이터베이스 설정이 완료되지 않았습니다.' }, { status: 500 });
 
   const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { searchParams } = new URL(req.url);
+  const requestedDiscordId = String(searchParams.get('discordId') || '').trim();
+  const targetDiscordId = session.role === 'admin' ? requestedDiscordId : session.discordUserId;
+  if (!/^\\d{5,25}$/.test(targetDiscordId)) return NextResponse.json({ error: '실적을 조회할 디스코드 ID를 입력해 주세요.' }, { status: 400 });
+
   const bounds = monthBounds();
   const rows: any[] = [];
   for (let offset = 0; offset < 50000; offset += 1000) {
     const result = await db.from('service_records').select('service, subtype, price_won, completed_at, admin_discord_id')
-      .eq('status', 'completed').gte('completed_at', bounds.previousStart.toISOString())
+      .eq('admin_discord_id', targetDiscordId).eq('status', 'completed').gte('completed_at', bounds.previousStart.toISOString())
       .lt('completed_at', bounds.end.toISOString()).order('completed_at', { ascending: false })
       .range(offset, offset + 999);
     if (result.error) {
@@ -84,6 +89,7 @@ export async function GET() {
       return { ...item, countChange: item.count - old.count, incomeChange: item.totalIncome - old.totalIncome };
     }),
     situkSubtypes,
+    discordId: targetDiscordId,
     situkByAdmin: [...admins.values()].sort((a,b) => b.totalIncome-a.totalIncome)
   }, { headers: { 'Cache-Control': 'no-store' } });
 }
