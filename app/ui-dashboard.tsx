@@ -21,6 +21,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
   const [serviceBusy, setServiceBusy] = useState(false);
   const [situkType, setSitukType] = useState<'all' | '대필' | '고번'>('all');
   const [performance, setPerformance] = useState<any>(null);
+  const [overallPerformance, setOverallPerformance] = useState<any>(null);
   const [performanceError, setPerformanceError] = useState('');
   const [performanceBusy, setPerformanceBusy] = useState(false);
   const [brokerAccounts, setBrokerAccounts] = useState<any[]>([]);
@@ -145,6 +146,23 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
     setServiceSearchId('');
     setPage('service-records');
     void loadServiceRecords(service);
+  }
+
+
+  async function loadOverallPerformance() {
+    setPerformanceBusy(true); setPerformanceError('');
+    try {
+      const responses = await Promise.all([
+        fetch('/api/performance', { cache: 'no-store' }),
+        fetch('/api/service-performance', { cache: 'no-store' })
+      ]);
+      const data = await Promise.all(responses.map(response => response.json()));
+      if (!responses[0].ok) throw new Error(data[0].error || '중개 실적 조회에 실패했습니다.');
+      if (!responses[1].ok) throw new Error(data[1].error || '서비스 실적 조회에 실패했습니다.');
+      setOverallPerformance({ broker: data[0], services: data[1] });
+    } catch (err) {
+      setPerformanceError(err instanceof Error ? err.message : '전체 실적 조회에 실패했습니다.');
+    } finally { setPerformanceBusy(false); }
   }
 
   async function search(e: React.FormEvent) {
@@ -278,7 +296,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
           </section>
         ) : (
           <section className="home-layout">
-            <button type="button" className="home-menu-button" onClick={() => setPage('menu')}>
+            <button type="button" className="home-menu-button" onClick={() => { setPage('menu'); void loadOverallPerformance(); }}>
               <span className="home-menu-title">메뉴</span>
               <span className="home-menu-description">실적 확인하기</span>
             </button>
@@ -313,9 +331,24 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
         <section className="card">
           <h1>실적 메뉴</h1>
           <p className="muted">조회할 실적을 선택해 주세요.</p>
+          {performanceBusy && <div className="empty">전체 실적 불러오는 중...</div>}
+          {performanceError && <p className="error">{performanceError}</p>}
+          {overallPerformance && <>
+            <p className="muted">{overallPerformance.services.month} 완료 기준</p>
+            <div className="performance-type-grid">
+              <div className="field"><small>이번 달 전체 횟수</small><strong>{Number(overallPerformance.broker.count || 0) + Number(overallPerformance.services.count || 0)}회</strong></div>
+              <div className="field"><small>이번 달 전체 수익</small><strong>{(Number(overallPerformance.broker.totalFee || 0) + Number(overallPerformance.services.totalIncome || 0)).toLocaleString('ko-KR')}원</strong></div>
+              <div className="field"><small>지난달 대비 횟수</small><strong>{(Number(overallPerformance.broker.count || 0) + Number(overallPerformance.services.count || 0)) - (Number(overallPerformance.broker.previousCount || 0) + Number(overallPerformance.services.previousCount || 0))}회</strong></div>
+            </div>
+            <h2 style={{marginTop:20}}>서비스별 이번 달 실적</h2>
+            <div style={{display:'grid', gap:9}}>
+              <div className="field"><strong>중개</strong><span>{overallPerformance.broker.count || 0}회 · {Number(overallPerformance.broker.totalFee || 0).toLocaleString('ko-KR')}원</span></div>
+              {(overallPerformance.services.services || []).map((item:any) => <div className="field" key={item.service}><strong>{item.service}</strong><span>{item.count}회 · {Number(item.totalIncome || 0).toLocaleString('ko-KR')}원</span></div>)}
+            </div>
+          </>}
           <div className="performance-actions">
-            <button type="button" onClick={() => { setPage('broker-performance'); void loadPerformance(); }}>중개실적</button>
-            <button type="button" onClick={() => setPage('situk-performance')}>시측실적</button>
+            <button type="button" onClick={() => { setPage('broker-performance'); void loadPerformance(); }}>중개실적 상세</button>
+            <button type="button" onClick={() => setPage('situk-performance')}>시측실적 상세</button>
           </div>
         </section>
       )}
