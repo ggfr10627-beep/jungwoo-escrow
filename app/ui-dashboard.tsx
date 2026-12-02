@@ -498,7 +498,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
                     {Array.isArray(m.attachments) &&
                       m.attachments.map((a: any, i: number) => {
                         const imageUrl = a.storage?.signed_url || a.signed_url || a.url || '';
-                        const isImage = (a.content_type || a.contentType || '').startsWith('image/') || /\\.(png|jpe?g|gif|webp|bmp)(\\?|$)/i.test(imageUrl);
+                        const isImage = (a.content_type || a.contentType || '').startsWith('image/') || /\.(png|jpe?g|gif|webp|bmp)(\?|$)/i.test(imageUrl);
                         return <div key={i} className="message-attachment">
                           {isImage && imageUrl ? <a href={imageUrl} target="_blank" rel="noreferrer"><img src={imageUrl} alt={a.filename || '채팅 첨부 이미지'} /></a> : <span>첨부: {a.filename || '파일'} {imageUrl ? <a href={imageUrl} target="_blank" rel="noreferrer">파일 열기</a> : ''}</span>}
                         </div>;
@@ -519,7 +519,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
               const walk = (value: any, key = '') => {
                 if (Array.isArray(value)) { value.forEach(item => walk(item, key)); return; }
                 if (!value || typeof value !== 'object') {
-                  if (typeof value === 'string' && /^https?:\\/\\//i.test(value) && /(image|photo|증빙|deposit|storage_images)/i.test(key) && !seen.has(value)) {
+                  if (typeof value === 'string' && /^https?:\/\//i.test(value) && /(image|photo|증빙|deposit|storage_images)/i.test(key) && !seen.has(value)) {
                     seen.add(value); found.push({ url: value, label: key });
                   }
                   return;
