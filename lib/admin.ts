@@ -1,6 +1,7 @@
 
 import { cookies } from 'next/headers';
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createClient } from '@supabase/supabase-js';
 
 const COOKIE_NAME = 'escrow_admin_session';
 const SESSION_HOURS = 12;
@@ -86,10 +87,20 @@ export async function getCurrentSession(): Promise<Session | null> {
       typeof data.discordUserId === 'string' &&
       typeof data.username === 'string'
     ) {
+      // Account edits/deletions take effect for already signed-in sessions too.
+      const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+      if (!url || !key) return null;
+      const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+      const account = await db.from('broker_accounts')
+        .select('username, discord_user_id, account_type, is_active')
+        .eq('username', data.username)
+        .maybeSingle();
+      if (account.error || !account.data || !account.data.is_active || account.data.account_type !== data.role) return null;
       return {
-        role: data.role,
-        discordUserId: data.discordUserId,
-        username: data.username,
+        role: account.data.account_type,
+        discordUserId: account.data.discord_user_id,
+        username: account.data.username,
       };
     }
 
