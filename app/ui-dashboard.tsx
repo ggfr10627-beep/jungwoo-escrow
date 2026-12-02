@@ -321,7 +321,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
       </header>
 
       {page !== 'home' && (
-        <button type="button" className="back-button" onClick={() => setPage('home')}>← 메인으로</button>
+        <button type="button" className="back-button" onClick={() => setPage(page === 'performance-calendar' ? 'menu' : 'home')}>← {page === 'performance-calendar' ? '실적 메뉴로' : '메인으로'}</button>
       )}
 
       {page === 'home' && (
@@ -437,7 +437,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
               <strong>{year}년 {month}월</strong>
               <button type="button" className="secondary" onClick={() => movePerformanceCalendarMonth(1)}>다음 달</button>
             </div>
-            <p className="muted">이번 달 표시 수익 합계: {monthIncome.toLocaleString('ko-KR')}원</p>
+            <p className="muted">선택한 달 수익 합계: {monthIncome.toLocaleString('ko-KR')}원</p>
             <div style={{display:'grid',gridTemplateColumns:'repeat(7,minmax(0,1fr))',gap:6,marginTop:14}}>
               {['일','월','화','수','목','금','토'].map(day => <div key={day} style={{textAlign:'center',fontSize:12,color:'#758098',fontWeight:700}}>{day}</div>)}
               {Array.from({length:firstWeekday},(_,i) => <div key={'blank-'+i} />)}
