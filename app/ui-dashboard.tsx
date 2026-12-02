@@ -82,7 +82,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
   }
 
   async function deleteBrokerAccount(account: any) {
-    const confirmed = window.confirm(`정말 '${account.username}' 계정을 삭제할까요?\\n\\n로그인 계정은 삭제되며, 기존 거래 기록과 실적 기록은 보존됩니다. 이 작업은 되돌릴 수 없습니다.`);
+    const confirmed = window.confirm(`정말 '${account.username}' 계정을 삭제할까요?\n\n로그인 계정은 삭제되며, 기존 거래 기록과 실적 기록은 보존됩니다. 이 작업은 되돌릴 수 없습니다.`);
     if (!confirmed) return;
     setAccountBusy(true); setAccountError(''); setAccountNotice('');
     try {
