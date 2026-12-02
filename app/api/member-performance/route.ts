@@ -34,7 +34,7 @@ function feeNumber(ticket: any): number {
   const data = ticket.ticket_data && typeof ticket.ticket_data === 'object'
     ? ticket.ticket_data
     : (() => { try { return JSON.parse(ticket.ticket_data || '{}'); } catch { return {}; } })();
-  const raw = ticket.brokerage_fee ?? data.brokerage_fee ?? data.broker_fee ?? data.fee;
+  const raw = data.brokerage_fee ?? data.broker_fee ?? data.fee;
   if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
   if (typeof raw === 'string') {
     const parsed = Number(raw.replace(/[^0-9.-]/g, ''));
@@ -46,7 +46,7 @@ function feeNumber(ticket: any): number {
 async function fetchTickets(db: any, discordId: string, start: Date, end: Date) {
   const rows: any[] = [];
   for (let offset = 0; offset < 50000; offset += 1000) {
-    const result = await db.from('escrow_tickets').select('channel_id, transaction_id, ticket_data, brokerage_fee, broker_id, created_at')
+    const result = await db.from('escrow_tickets').select('channel_id, transaction_id, ticket_data, broker_id, created_at')
       .eq('broker_id', discordId).gte('created_at', start.toISOString()).lt('created_at', end.toISOString())
       .order('created_at', { ascending: true }).range(offset, offset + 999);
     if (result.error) throw new Error('중개 실적 조회 실패: ' + result.error.message);
