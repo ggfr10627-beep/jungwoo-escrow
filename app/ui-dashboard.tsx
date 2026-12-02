@@ -338,7 +338,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
             <div className="performance-type-grid">
               <div className="field"><small>이번 달 전체 횟수</small><strong>{Number(overallPerformance.broker.count || 0) + Number(overallPerformance.services.count || 0)}회</strong></div>
               <div className="field"><small>이번 달 전체 수익</small><strong>{(Number(overallPerformance.broker.totalFee || 0) + Number(overallPerformance.services.totalIncome || 0)).toLocaleString('ko-KR')}원</strong></div>
-              <div className="field"><small>지난달 대비 횟수</small><strong>{(Number(overallPerformance.broker.count || 0) + Number(overallPerformance.services.count || 0)) - (Number(overallPerformance.broker.previousCount || 0) + Number(overallPerformance.services.previousCount || 0))}회</strong></div>
+              <div className="field"><small>지난달 대비 횟수</small><strong>{Number(overallPerformance.broker.comparison?.countChange || 0) + Number(overallPerformance.services.count || 0) - Number(overallPerformance.services.previousCount || 0)}회</strong></div>
             </div>
             <h2 style={{marginTop:20}}>서비스별 이번 달 실적</h2>
             <div style={{display:'grid', gap:9}}>
