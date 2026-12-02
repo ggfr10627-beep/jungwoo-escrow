@@ -16,6 +16,8 @@ function dbClient() {
 
 // Bot -> website ingestion. The bot sends the final, ticket-time price in KRW.
 export async function POST(req: Request) {
+  const requestId = req.headers.get('x-vercel-id') || 'unknown';
+  console.info('[service-records] POST received', { requestId });
   // Keep the existing key for the brokerage bot and accept the separate key
   // for the additional service bot. Neither key needs to be replaced.
   const acceptedSecrets = [
@@ -24,11 +26,13 @@ export async function POST(req: Request) {
   ].filter((value): value is string => Boolean(value));
   const authorization = req.headers.get('authorization');
   if (!authorization || !acceptedSecrets.some(secret => authorization === `Bearer ${secret}`)) {
+    console.warn('[service-records] authentication rejected', { requestId, hasAuthorization: Boolean(authorization), configuredSecretCount: acceptedSecrets.length });
     return NextResponse.json({ error: '인증에 실패했습니다.' }, { status: 401 });
   }
 
   let body: any;
   try { body = await req.json(); } catch {
+    console.warn('[service-records] invalid JSON body', { requestId });
     return NextResponse.json({ error: '요청 형식이 올바르지 않습니다.' }, { status: 400 });
   }
 
@@ -40,6 +44,7 @@ export async function POST(req: Request) {
   const priceWon = service === '댈현' ? 500 : Number(body.price_won);
   if (!SERVICES.includes(service) || !sourceTicketId || !discordUserId ||
       !Number.isSafeInteger(priceWon) || priceWon < 0) {
+    console.warn('[service-records] payload validation failed', { requestId, service, hasTicketId: Boolean(sourceTicketId), hasDiscordUserId: Boolean(discordUserId), validPrice: Number.isSafeInteger(priceWon) && priceWon >= 0 });
     return NextResponse.json({ error: '서비스, 티켓 ID, 이용자 Discord ID, 원화 가격을 확인해 주세요.' }, { status: 400 });
   }
 
@@ -58,13 +63,13 @@ export async function POST(req: Request) {
     };
     const result = await db.from('service_records').upsert(row, { onConflict: 'source_ticket_id' }).select('id').single();
     if (result.error) {
-      console.error('[service-records] database upsert failed:', result.error.message);
+      console.error('[service-records] database upsert failed:', { requestId, service, message: result.error.message });
       return NextResponse.json({ error: '기록 저장 실패: ' + result.error.message }, { status: 500 });
     }
-    console.info('[service-records] record accepted');
+    console.info('[service-records] record accepted', { requestId, service, status: row.status });
     return NextResponse.json({ ok: true, id: result.data.id });
   } catch (error) {
-    console.error('[service-records] POST failed:', error instanceof Error ? error.message : 'unknown error');
+    console.error('[service-records] POST failed:', { requestId, message: error instanceof Error ? error.message : 'unknown error' });
     return NextResponse.json({ error: error instanceof Error ? error.message : '서버 오류가 발생했습니다.' }, { status: 500 });
   }
 }
