@@ -65,16 +65,62 @@ export async function POST(req: Request) {
 
 export async function PATCH(req: Request) {
   const session = await getCurrentSession();
-  if (session?.role !== 'admin') return NextResponse.json({ error: '관리자만 계정 상태를 변경할 수 있습니다.' }, { status: 403 });
+  if (session?.role !== 'admin') return NextResponse.json({ error: '관리자만 계정 정보를 수정할 수 있습니다.' }, { status: 403 });
   try {
     const body = await req.json();
     const username = String(body.username || '').trim().toLowerCase();
-    if (!/^[a-z0-9][a-z0-9_-]{2,29}$/.test(username) || typeof body.isActive !== 'boolean') return NextResponse.json({ error: '요청 정보를 확인해 주세요.' }, { status: 400 });
+    const discordUserId = String(body.discordUserId || '').trim();
+    if (!/^[a-z0-9][a-z0-9_-]{2,29}$/.test(username) || !/^\\d{5,25}$/.test(discordUserId)) {
+      return NextResponse.json({ error: '로그인 아이디와 숫자 5~25자리 디스코드 ID를 확인해 주세요.' }, { status: 400 });
+    }
     const db = getAdminClient();
-    const { error } = await db.from('broker_accounts').update({ is_active: body.isActive }).eq('username', username);
-    if (error) throw error;
-    return NextResponse.json({ success: true });
+    const { data, error } = await db.from('broker_accounts')
+      .update({ discord_user_id: discordUserId })
+      .eq('username', username)
+      .select('username, discord_user_id')
+      .maybeSingle();
+    if (error) {
+      if (error.code === '23505' || error.message.toLowerCase().includes('duplicate')) {
+        return NextResponse.json({ error: '이미 다른 계정에 등록된 디스코드 ID입니다.' }, { status: 409 });
+      }
+      throw error;
+    }
+    if (!data) return NextResponse.json({ error: '계정을 찾을 수 없습니다.' }, { status: 404 });
+    return NextResponse.json({ success: true, account: data });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : '계정 상태 변경에 실패했습니다.' }, { status: 500 });
+    return NextResponse.json({ error: error instanceof Error ? error.message : '디스코드 ID 수정에 실패했습니다.' }, { status: 500 });
+  }
+}
+
+export async function DELETE(req: Request) {
+  const session = await getCurrentSession();
+  if (session?.role !== 'admin') return NextResponse.json({ error: '관리자만 계정을 삭제할 수 있습니다.' }, { status: 403 });
+  try {
+    const body = await req.json();
+    const username = String(body.username || '').trim().toLowerCase();
+    if (!/^[a-z0-9][a-z0-9_-]{2,29}$/.test(username)) {
+      return NextResponse.json({ error: '삭제할 로그인 아이디를 확인해 주세요.' }, { status: 400 });
+    }
+
+    const db = getAdminClient();
+    const { data: account, error: lookupError } = await db.from('broker_accounts')
+      .select('auth_user_id, username')
+      .eq('username', username)
+      .maybeSingle();
+    if (lookupError) throw lookupError;
+    if (!account) return NextResponse.json({ error: '계정을 찾을 수 없습니다.' }, { status: 404 });
+
+    // Delete the Supabase Auth login, then remove only the account mapping.
+    // Transaction, chat, and performance history live in separate tables and are intentionally untouched.
+    const authDeletion = await db.auth.admin.deleteUser(account.auth_user_id);
+    if (authDeletion.error) {
+      return NextResponse.json({ error: `로그인 계정을 삭제하지 못했습니다: ${authDeletion.error.message}` }, { status: 500 });
+    }
+    const { error: accountDeletionError } = await db.from('broker_accounts').delete().eq('username', username);
+    if (accountDeletionError) throw accountDeletionError;
+
+    return NextResponse.json({ success: true, username, historyPreserved: true });
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : '계정 삭제에 실패했습니다.' }, { status: 500 });
   }
 }
