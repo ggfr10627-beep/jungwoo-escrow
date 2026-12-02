@@ -22,7 +22,7 @@ export function redactPhoneText(value: any): any {
   const clean: Record<string, any> = {};
   for (const [key, child] of Object.entries(value)) {
     if (/phone|mobile|tel|전화/i.test(key)) continue;
-    if (key === 'content' && typeof child === 'string') clean[key] = child.replace(/(?:\\+?82[-. ]?)?0?1[016789][-. ]?\\d{3,4}[-. ]?\\d{4}/g, '[전화번호 비공개]');
+    if (key === 'content' && typeof child === 'string') clean[key] = child.replace(/(?:\+?82[-. ]?)?0?1[016789][-. ]?\d{3,4}[-. ]?\d{4}/g, '[전화번호 비공개]');
     else clean[key] = redactPhoneText(child);
   }
   return clean;
