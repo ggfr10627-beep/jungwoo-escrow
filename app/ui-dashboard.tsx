@@ -24,7 +24,13 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
   const [overallPerformance, setOverallPerformance] = useState<any>(null);
   const [servicePerformance, setServicePerformance] = useState<any>(null);
   const [performanceError, setPerformanceError] = useState('');
-  const [performanceBusy, setPerformanceBusy] = useState(false);\n  const [performanceDiscordId, setPerformanceDiscordId] = useState('');\n  const [memberPerformance, setMemberPerformance] = useState<any>(null);\n  const [memberPerformanceBusy, setMemberPerformanceBusy] = useState(false);\n  const [memberPerformanceError, setMemberPerformanceError] = useState('');\n  const [calendarMonth, setCalendarMonth] = useState('');\n  const [selectedPerformanceDate, setSelectedPerformanceDate] = useState('');
+  const [performanceBusy, setPerformanceBusy] = useState(false);
+  const [performanceDiscordId, setPerformanceDiscordId] = useState('');
+  const [memberPerformance, setMemberPerformance] = useState<any>(null);
+  const [memberPerformanceBusy, setMemberPerformanceBusy] = useState(false);
+  const [memberPerformanceError, setMemberPerformanceError] = useState('');
+  const [calendarMonth, setCalendarMonth] = useState('');
+  const [selectedPerformanceDate, setSelectedPerformanceDate] = useState('');
   const [brokerAccounts, setBrokerAccounts] = useState<any[]>([]);
   const [brokerUsername, setBrokerUsername] = useState('');
   const [brokerPassword, setBrokerPassword] = useState('');
@@ -167,7 +173,37 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
     } finally { setPerformanceBusy(false); }
   }
 
-  async function loadMemberPerformance(discordId = performanceDiscordId, month = '') {\n    setMemberPerformanceBusy(true);\n    setMemberPerformanceError('');\n    try {\n      const params = new URLSearchParams();\n      if (role === 'admin' && discordId.trim()) params.set('discordId', discordId.trim());\n      if (month) params.set('month', month);\n      const response = await fetch('/api/member-performance?' + params.toString(), { cache: 'no-store' });\n      const result = await response.json();\n      if (!response.ok) throw new Error(result.error || '디스코드 ID 실적 조회에 실패했습니다.');\n      setMemberPerformance(result);\n      setCalendarMonth(result.calendarMonth);\n      if (!selectedPerformanceDate || !selectedPerformanceDate.startsWith(result.calendarMonth)) {\n        setSelectedPerformanceDate(result.calendarMonth + '-01');\n      }\n    } catch (err) {\n      setMemberPerformanceError(err instanceof Error ? err.message : '실적 조회에 실패했습니다.');\n      setMemberPerformance(null);\n    } finally { setMemberPerformanceBusy(false); }\n  }\n\n  function movePerformanceCalendarMonth(delta: number) {\n    if (!calendarMonth) return;\n    const [year, month] = calendarMonth.split('-').map(Number);\n    const next = new Date(Date.UTC(year, month - 1 + delta, 1));\n    const nextMonth = next.getUTCFullYear() + '-' + String(next.getUTCMonth() + 1).padStart(2, '0');\n    setCalendarMonth(nextMonth);\n    void loadMemberPerformance(performanceDiscordId, nextMonth);\n  }\n\n  async function search(e: React.FormEvent) {
+  async function loadMemberPerformance(discordId = performanceDiscordId, month = '') {
+    setMemberPerformanceBusy(true);
+    setMemberPerformanceError('');
+    try {
+      const params = new URLSearchParams();
+      if (role === 'admin' && discordId.trim()) params.set('discordId', discordId.trim());
+      if (month) params.set('month', month);
+      const response = await fetch('/api/member-performance?' + params.toString(), { cache: 'no-store' });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || '디스코드 ID 실적 조회에 실패했습니다.');
+      setMemberPerformance(result);
+      setCalendarMonth(result.calendarMonth);
+      if (!selectedPerformanceDate || !selectedPerformanceDate.startsWith(result.calendarMonth)) {
+        setSelectedPerformanceDate(result.calendarMonth + '-01');
+      }
+    } catch (err) {
+      setMemberPerformanceError(err instanceof Error ? err.message : '실적 조회에 실패했습니다.');
+      setMemberPerformance(null);
+    } finally { setMemberPerformanceBusy(false); }
+  }
+
+  function movePerformanceCalendarMonth(delta: number) {
+    if (!calendarMonth) return;
+    const [year, month] = calendarMonth.split('-').map(Number);
+    const next = new Date(Date.UTC(year, month - 1 + delta, 1));
+    const nextMonth = next.getUTCFullYear() + '-' + String(next.getUTCMonth() + 1).padStart(2, '0');
+    setCalendarMonth(nextMonth);
+    void loadMemberPerformance(performanceDiscordId, nextMonth);
+  }
+
+  async function search(e: React.FormEvent) {
     e.preventDefault();
 
     const keyword = searchType === 'name' ? name.trim() : discordId.trim();
