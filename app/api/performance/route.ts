@@ -76,7 +76,7 @@ function toPerformanceRecord(ticket: any) {
   };
 }
 
-export async function GET() {
+export async function GET(req: Request) {
   const session = await getCurrentSession();
   if (!session || session.role === 'user') return NextResponse.json({ error: '중개 실적 조회 권한이 없습니다.' }, { status: 403 });
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -84,6 +84,11 @@ export async function GET() {
   if (!url || !key) return NextResponse.json({ error: '서버 데이터베이스 설정이 완료되지 않았습니다.' }, { status: 500 });
 
   const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { searchParams } = new URL(req.url);
+  const requestedDiscordId = String(searchParams.get('discordId') || '').trim();
+  const targetDiscordId = session.role === 'admin' ? requestedDiscordId : session.discordUserId;
+  if (!/^\d{5,25}$/.test(targetDiscordId)) return NextResponse.json({ error: '실적을 조회할 디스코드 ID를 입력해 주세요.' }, { status: 400 });
+
   const window = kstMonthWindow(new Date());
   const tickets: any[] = [];
   for (let offset = 0; offset < 10000; offset += 1000) {
@@ -91,7 +96,7 @@ export async function GET() {
       .gte('created_at', window.previousStart.toISOString())
       .lt('created_at', window.end.toISOString())
       .order('created_at', { ascending: false });
-    if (session.role === 'broker') query = query.eq('broker_id', session.discordUserId);
+    query = query.eq('broker_id', targetDiscordId);
     const result = await query.range(offset, offset + 999);
     if (result.error) return NextResponse.json({ error: '실적 조회에 실패했습니다: ' + result.error.message }, { status: 500 });
     tickets.push(...(result.data || []));
@@ -110,7 +115,7 @@ export async function GET() {
   const records = current.map(toPerformanceRecord);
   const base = { month: monthLabel, count: current.length, totalFee: totalFee(current), comparison, records };
 
-  if (session.role === 'broker') return NextResponse.json({ role: 'broker', ...base }, { headers: { 'Cache-Control': 'no-store' } });
+  if (session.role === 'broker') return NextResponse.json({ role: 'broker', discordId: targetDiscordId, ...base }, { headers: { 'Cache-Control': 'no-store' } });
 
   const grouped = new Map<string, { discordId: string; name: string; count: number; totalFee: number }>();
   for (const ticket of current) {
@@ -124,5 +129,5 @@ export async function GET() {
     item.totalFee += feeNumber(ticket);
     grouped.set(id, item);
   }
-  return NextResponse.json({ role: 'admin', ...base, brokers: [...grouped.values()].sort((a, b) => b.totalFee - a.totalFee) }, { headers: { 'Cache-Control': 'no-store' } });
+  return NextResponse.json({ role: 'admin', discordId: targetDiscordId, ...base }, { headers: { 'Cache-Control': 'no-store' } });
 }
