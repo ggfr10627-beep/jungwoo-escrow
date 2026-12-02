@@ -13,7 +13,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [searchType, setSearchType] = useState<'name' | 'discord'>('name');
-  const [page, setPage] = useState<'home' | 'menu' | 'broker-records' | 'situk-records' | 'broker-performance' | 'situk-performance' | 'service-records'>('home');
+  const [page, setPage] = useState<'home' | 'menu' | 'broker-records' | 'situk-records' | 'broker-performance' | 'situk-performance' | 'service-records' | 'member-performance' | 'performance-calendar'>('home');
   const [selectedService, setSelectedService] = useState('시측');
   const [serviceRows, setServiceRows] = useState<any[]>([]);
   const [serviceSearchId, setServiceSearchId] = useState('');
@@ -25,6 +25,12 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
   const [servicePerformance, setServicePerformance] = useState<any>(null);
   const [performanceError, setPerformanceError] = useState('');
   const [performanceBusy, setPerformanceBusy] = useState(false);
+  const [performanceDiscordId, setPerformanceDiscordId] = useState('');
+  const [memberPerformance, setMemberPerformance] = useState<any>(null);
+  const [memberPerformanceBusy, setMemberPerformanceBusy] = useState(false);
+  const [memberPerformanceError, setMemberPerformanceError] = useState('');
+  const [calendarMonth, setCalendarMonth] = useState('');
+  const [selectedPerformanceDate, setSelectedPerformanceDate] = useState('');
   const [brokerAccounts, setBrokerAccounts] = useState<any[]>([]);
   const [brokerUsername, setBrokerUsername] = useState('');
   const [brokerPassword, setBrokerPassword] = useState('');
@@ -167,6 +173,36 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
     } finally { setPerformanceBusy(false); }
   }
 
+  async function loadMemberPerformance(discordId = performanceDiscordId, month = '') {
+    setMemberPerformanceBusy(true);
+    setMemberPerformanceError('');
+    try {
+      const params = new URLSearchParams();
+      if (role === 'admin' && discordId.trim()) params.set('discordId', discordId.trim());
+      if (month) params.set('month', month);
+      const response = await fetch('/api/member-performance?' + params.toString(), { cache: 'no-store' });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || '디스코드 ID 실적 조회에 실패했습니다.');
+      setMemberPerformance(result);
+      setCalendarMonth(result.calendarMonth);
+      if (!selectedPerformanceDate || !selectedPerformanceDate.startsWith(result.calendarMonth)) {
+        setSelectedPerformanceDate(result.calendarMonth + '-01');
+      }
+    } catch (err) {
+      setMemberPerformanceError(err instanceof Error ? err.message : '실적 조회에 실패했습니다.');
+      setMemberPerformance(null);
+    } finally { setMemberPerformanceBusy(false); }
+  }
+
+  function movePerformanceCalendarMonth(delta: number) {
+    if (!calendarMonth) return;
+    const [year, month] = calendarMonth.split('-').map(Number);
+    const next = new Date(Date.UTC(year, month - 1 + delta, 1));
+    const nextMonth = next.getUTCFullYear() + '-' + String(next.getUTCMonth() + 1).padStart(2, '0');
+    setCalendarMonth(nextMonth);
+    void loadMemberPerformance(performanceDiscordId, nextMonth);
+  }
+
   async function search(e: React.FormEvent) {
     e.preventDefault();
 
@@ -285,7 +321,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
       </header>
 
       {page !== 'home' && (
-        <button type="button" className="back-button" onClick={() => setPage('home')}>← 메인으로</button>
+        <button type="button" className="back-button" onClick={() => setPage(page === 'performance-calendar' ? 'menu' : 'home')}>← {page === 'performance-calendar' ? '실적 메뉴로' : '메인으로'}</button>
       )}
 
       {page === 'home' && (
@@ -298,7 +334,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
           </section>
         ) : (
           <section className="home-layout">
-            <button type="button" className="home-menu-button" onClick={() => { setPage('menu'); void loadOverallPerformance(); }}>
+            <button type="button" className="home-menu-button" onClick={() => { setPage('menu'); void loadOverallPerformance(); if (role === 'broker') void loadMemberPerformance(''); }}>
               <span className="home-menu-title">메뉴</span>
               <span className="home-menu-description">실적 확인하기</span>
             </button>
@@ -333,14 +369,40 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
         <section className="card">
           <h1>실적 메뉴</h1>
           <p className="muted">조회할 실적을 선택해 주세요.</p>
+          {role === 'admin' ? (
+            <form className="search" onSubmit={e => { e.preventDefault(); void loadMemberPerformance(performanceDiscordId); }}>
+              <input value={performanceDiscordId} onChange={e => setPerformanceDiscordId(e.target.value)} inputMode="numeric" placeholder="실적을 조회할 디스코드 ID" minLength={5} maxLength={25} required />
+              <button type="submit" disabled={memberPerformanceBusy}>{memberPerformanceBusy ? '조회 중...' : '실적 검색'}</button>
+            </form>
+          ) : (
+            <div className="field" style={{marginTop:16}}>
+              <small>내 디스코드 ID 실적</small>
+              <button type="button" onClick={() => void loadMemberPerformance('')} disabled={memberPerformanceBusy}>{memberPerformanceBusy ? '조회 중...' : '내 실적 조회'}</button>
+            </div>
+          )}
+          {memberPerformanceError && <p className="error">{memberPerformanceError}</p>}
+          {memberPerformance && <>
+            <h2 style={{marginTop:20}}>디스코드 ID 실적 · {memberPerformance.discordId}</h2>
+            <p className="muted">이번 달 1일~오늘 · 지난달 같은 날짜까지 비교</p>
+            <div className="performance-type-grid" style={{gridTemplateColumns:'repeat(2,minmax(0,1fr))'}}>
+              <div className="field"><small>이번 달 총합</small><strong>{memberPerformance.currentCount}회</strong></div>
+              <div className="field"><small>이번 달 수입</small><strong>{Number(memberPerformance.currentIncome || 0).toLocaleString('ko-KR')}원</strong></div>
+              <div className="field"><small>저번 달 대비 횟수</small><strong style={{color:memberPerformance.countChange > 0 ? '#16803c' : memberPerformance.countChange < 0 ? '#b42318' : '#758098'}}>{memberPerformance.countChange > 0 ? '↑ +' : memberPerformance.countChange < 0 ? '↓ ' : ''}{memberPerformance.countChange === 0 ? '변동 없음' : memberPerformance.countChange + '회'}</strong></div>
+              <div className="field"><small>저번 달 대비 수익</small><strong style={{color:memberPerformance.incomeChange > 0 ? '#16803c' : memberPerformance.incomeChange < 0 ? '#b42318' : '#758098'}}>{memberPerformance.incomeChange > 0 ? '↑ +' : memberPerformance.incomeChange < 0 ? '↓ ' : ''}{memberPerformance.incomeChange === 0 ? '변동 없음' : Number(memberPerformance.incomeChange || 0).toLocaleString('ko-KR') + '원'}</strong></div>
+            </div>
+            <div style={{display:'flex',justifyContent:'flex-end',marginTop:14}}>
+              <button type="button" onClick={() => setPage('performance-calendar')}>상세보기</button>
+            </div>
+          </>}
+
           {performanceBusy && <div className="empty">전체 실적 불러오는 중...</div>}
           {performanceError && <p className="error">{performanceError}</p>}
           {overallPerformance && <>
+            <h2 style={{marginTop:24}}>전체 실적 현황</h2>
             <p className="muted">{overallPerformance.services.month} 완료 기준</p>
             <div className="performance-type-grid">
-              <div className="field"><small>이번 달 전체 횟수</small><strong>{Number(overallPerformance.broker.count || 0) + Number(overallPerformance.services.count || 0)}회</strong></div>
-              <div className="field"><small>이번 달 전체 수익</small><strong>{(Number(overallPerformance.broker.totalFee || 0) + Number(overallPerformance.services.totalIncome || 0)).toLocaleString('ko-KR')}원</strong></div>
-              <div className="field"><small>지난달 대비 횟수</small><strong>{Number(overallPerformance.broker.comparison?.countChange || 0) + Number(overallPerformance.services.count || 0) - Number(overallPerformance.services.previousCount || 0)}회</strong></div>
+              <div className="field"><small>전체 이번 달 횟수</small><strong>{Number(overallPerformance.broker.count || 0) + Number(overallPerformance.services.count || 0)}회</strong></div>
+              <div className="field"><small>전체 이번 달 수익</small><strong>{(Number(overallPerformance.broker.totalFee || 0) + Number(overallPerformance.services.totalIncome || 0)).toLocaleString('ko-KR')}원</strong></div>
             </div>
             <h2 style={{marginTop:20}}>서비스별 이번 달 실적</h2>
             <div style={{display:'grid', gap:9}}>
@@ -354,6 +416,61 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
           </div>
         </section>
       )}
+
+      {role !== 'user' && page === 'performance-calendar' && memberPerformance && (() => {
+        const [year, month] = calendarMonth.split('-').map(Number);
+        const firstWeekday = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();
+        const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+        const dailyRecords = (memberPerformance.calendarRecords || []).filter((item:any) => item.date === selectedPerformanceDate);
+        const dailyIncome = dailyRecords.reduce((sum:number, item:any) => sum + Number(item.income || 0), 0);
+        const dailyCount = dailyRecords.length;
+        const monthRecords = memberPerformance.calendarRecords || [];
+        const monthIncome = monthRecords.reduce((sum:number, item:any) => sum + Number(item.income || 0), 0);
+        return (
+          <section className="card">
+            <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12}}>
+              <h1 style={{fontSize:24,margin:0}}>실적 달력</h1>
+              <strong>{memberPerformance.discordId}</strong>
+            </div>
+            <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginTop:20}}>
+              <button type="button" className="secondary" onClick={() => movePerformanceCalendarMonth(-1)}>이전 달</button>
+              <strong>{year}년 {month}월</strong>
+              <button type="button" className="secondary" onClick={() => movePerformanceCalendarMonth(1)}>다음 달</button>
+            </div>
+            <p className="muted">선택한 달 수익 합계: {monthIncome.toLocaleString('ko-KR')}원</p>
+            <div style={{display:'grid',gridTemplateColumns:'repeat(7,minmax(0,1fr))',gap:6,marginTop:14}}>
+              {['일','월','화','수','목','금','토'].map(day => <div key={day} style={{textAlign:'center',fontSize:12,color:'#758098',fontWeight:700}}>{day}</div>)}
+              {Array.from({length:firstWeekday},(_,i) => <div key={'blank-'+i} />)}
+              {Array.from({length:daysInMonth},(_,i) => {
+                const day = i + 1;
+                const date = calendarMonth + '-' + String(day).padStart(2,'0');
+                const rows = monthRecords.filter((item:any) => item.date === date);
+                const income = rows.reduce((sum:number,item:any) => sum + Number(item.income || 0),0);
+                return <button key={date} type="button" onClick={() => setSelectedPerformanceDate(date)}
+                  style={{minHeight:64,padding:4,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:4,
+                    background:selectedPerformanceDate===date?'#283d9b':rows.length?'#edf0f7':'#fff',
+                    color:selectedPerformanceDate===date?'#fff':'#27334c',
+                    border:'1px solid #dfe4ee',fontSize:13}}>
+                  <span>{day}</span>
+                  {rows.length>0 && <small style={{fontSize:10,lineHeight:1.2}}>{income.toLocaleString('ko-KR')}원</small>}
+                </button>;
+              })}
+            </div>
+            <section className="field" style={{marginTop:20}}>
+              <h2>{selectedPerformanceDate} 실적</h2>
+              <strong style={{fontSize:24}}>{dailyIncome.toLocaleString('ko-KR')}원</strong>
+              <small>{dailyCount}건</small>
+              {dailyRecords.length ? <div style={{display:'grid',gap:8,marginTop:12}}>
+                {dailyRecords.map((item:any,index:number) => <div key={item.id+'-'+index} style={{display:'flex',justifyContent:'space-between',gap:12}}>
+                  <span>{item.service}</span>
+                  <strong>{Number(item.income || 0).toLocaleString('ko-KR')}원</strong>
+                </div>)}
+              </div> : <p className="muted">이 날짜에 완료된 실적이 없습니다.</p>}
+            </section>
+          </section>
+        );
+      })()}
+
 
       {role !== 'user' && page === 'service-records' && (
         <section className="card">
