@@ -87,7 +87,7 @@ export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const requestedDiscordId = String(searchParams.get('discordId') || '').trim();
   const targetDiscordId = session.role === 'admin' ? requestedDiscordId : session.discordUserId;
-  if (!/^\\d{5,25}$/.test(targetDiscordId)) return NextResponse.json({ error: '실적을 조회할 디스코드 ID를 입력해 주세요.' }, { status: 400 });
+  if (!/^\d{5,25}$/.test(targetDiscordId)) return NextResponse.json({ error: '실적을 조회할 디스코드 ID를 입력해 주세요.' }, { status: 400 });
 
   const window = kstMonthWindow(new Date());
   const tickets: any[] = [];
