@@ -43,7 +43,7 @@ export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const type = searchParams.get('type');
   const keyword = searchParams.get('q')?.trim() || '';
-  if (role === 'guest' && (type !== 'discord' || !/^\\d{5,25}$/.test(keyword))) {
+  if (role === 'guest' && (type !== 'discord' || !/^\d{5,25}$/.test(keyword))) {
     return NextResponse.json({ error: '디스코드 사용자 ID를 입력해 주세요.' }, { status: 400 });
   }
   if (role !== 'user' && role !== 'guest' && (!['name', 'discord'].includes(type || '') || !keyword || keyword.length > 100)) {
