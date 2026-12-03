@@ -50,24 +50,77 @@ export async function POST(req: Request) {
 
   try {
     const db = dbClient();
+    const isCancelled = body.status === 'cancelled';
     const row = {
       source_ticket_id: sourceTicketId,
       service,
       subtype: body.subtype ? String(body.subtype).slice(0, 80) : null,
       discord_user_id: discordUserId,
       admin_discord_id: body.admin_discord_id ? String(body.admin_discord_id) : null,
+      // Snapshot: store the final KRW amount once. Never recalculate or overwrite
+      // this value when the same Discord ticket is delivered again.
       price_won: priceWon,
-      status: body.status === 'cancelled' ? 'cancelled' : 'completed',
+      status: isCancelled ? 'cancelled' : 'completed',
       details: body.details && typeof body.details === 'object' ? body.details : {},
-      completed_at: body.status === 'cancelled' ? null : (body.completed_at || new Date().toISOString())
+      completed_at: isCancelled ? null : (body.completed_at || new Date().toISOString())
     };
-    const result = await db.from('service_records').upsert(row, { onConflict: 'source_ticket_id' }).select('id').single();
-    if (result.error) {
-      console.error('[service-records] database upsert failed:', { requestId, service, message: result.error.message });
-      return NextResponse.json({ error: '기록 저장 실패: ' + result.error.message }, { status: 500 });
+
+    if (isCancelled) {
+      // A cancellation may change the state of an existing record, but must not
+      // change its stored price or historical metadata.
+      const cancelled = await db.from('service_records')
+        .update({ status: 'cancelled', completed_at: null })
+        .eq('source_ticket_id', sourceTicketId)
+        .select('id')
+        .maybeSingle();
+      if (cancelled.error) {
+        console.error('[service-records] cancellation update failed:', { requestId, message: cancelled.error.message });
+        return NextResponse.json({ error: '기록 상태 변경 실패: ' + cancelled.error.message }, { status: 500 });
+      }
+      if (cancelled.data?.id) {
+        console.info('[service-records] existing record cancelled; snapshot preserved', { requestId, service });
+        return NextResponse.json({ ok: true, id: cancelled.data.id, preserved: true });
+      }
+    }
+
+    // Insert rather than upsert: a repeated ticket ID must not replace the
+    // original service, subtype, user, staff member, details, or price snapshot.
+    const inserted = await db.from('service_records').insert(row).select('id').single();
+    if (inserted.error) {
+      if (inserted.error.code === '23505') {
+        const existing = await db.from('service_records')
+          .select('id, status')
+          .eq('source_ticket_id', sourceTicketId)
+          .maybeSingle();
+        if (existing.error || !existing.data) {
+          console.error('[service-records] duplicate lookup failed:', { requestId, message: existing.error?.message || 'record not found' });
+          return NextResponse.json({ error: '중복 기록 확인에 실패했습니다.' }, { status: 500 });
+        }
+
+        // If a previously cancelled ticket is completed again, restore its
+        // status/date only. Keep the first saved price_won unchanged.
+        if (existing.data.status === 'cancelled' && !isCancelled) {
+          const restored = await db.from('service_records')
+            .update({ status: 'completed', completed_at: row.completed_at })
+            .eq('source_ticket_id', sourceTicketId)
+            .select('id')
+            .single();
+          if (restored.error) {
+            console.error('[service-records] status restore failed:', { requestId, message: restored.error.message });
+            return NextResponse.json({ error: '기록 상태 복구 실패: ' + restored.error.message }, { status: 500 });
+          }
+          return NextResponse.json({ ok: true, id: restored.data.id, preserved: true });
+        }
+
+        console.info('[service-records] duplicate ignored; original snapshot preserved', { requestId, service });
+        return NextResponse.json({ ok: true, id: existing.data.id, duplicate: true, preserved: true });
+      }
+      console.error('[service-records] database insert failed:', { requestId, service, message: inserted.error.message });
+      return NextResponse.json({ error: '기록 저장 실패: ' + inserted.error.message }, { status: 500 });
     }
     console.info('[service-records] record accepted', { requestId, service, status: row.status });
-    return NextResponse.json({ ok: true, id: result.data.id });
+    return NextResponse.json({ ok: true, id: inserted.data.id });
+
   } catch (error) {
     console.error('[service-records] POST failed:', { requestId, message: error instanceof Error ? error.message : 'unknown error' });
     return NextResponse.json({ error: error instanceof Error ? error.message : '서버 오류가 발생했습니다.' }, { status: 500 });
