@@ -21,7 +21,8 @@ function getName(ticket: any, role: 'buyer' | 'seller' | 'broker') {
 }
 function getDiscordId(ticket: any, role: 'buyer' | 'seller' | 'broker') {
   const data = toObject(ticket.ticket_data); const person = getPerson(ticket, role);
-  const candidates = [ticket[`${role}_id`], data[`${role}_id`], person.discord_id, person.user_id, person.discord_user_id];
+  const exchangeParticipantId = role === 'seller' ? data.trader1_id : role === 'buyer' ? data.trader2_id : data.admin_id;
+  const candidates = [ticket[`${role}_id`], data[`${role}_id`], exchangeParticipantId, person.discord_id, person.user_id, person.discord_user_id];
   return candidates.find(value => value !== undefined && value !== null && String(value).trim())?.toString() || '';
 }
 function removePhoneFields(value: any): any {
@@ -58,7 +59,7 @@ export async function GET(req: Request) {
   for (let offset = 0; offset < maxRows; offset += pageSize) {
     let query = db.from('escrow_tickets').select('*').order('created_at', { ascending: false });
     if (session?.role === 'broker') query = query.eq('broker_id', session.discordUserId);
-    if (session?.role === 'user') query = query.or(`buyer_id.eq.${session.discordUserId},seller_id.eq.${session.discordUserId}`);
+    if (session?.role === 'user') query = query.or(`buyer_id.eq.${session.discordUserId},seller_id.eq.${session.discordUserId},ticket_data->>trader1_id.eq.${session.discordUserId},ticket_data->>trader2_id.eq.${session.discordUserId}`);
     const result = await query.range(offset, offset + pageSize - 1);
     if (result.error) return NextResponse.json({ error: '중개 기록 조회에 실패했습니다: ' + result.error.message }, { status: 500 });
     tickets.push(...(result.data || []));
