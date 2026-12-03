@@ -41,6 +41,10 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
   const [accountBusy, setAccountBusy] = useState(false);
   const [editingBrokerUsername, setEditingBrokerUsername] = useState<string | null>(null);
   const [editingBrokerDiscordId, setEditingBrokerDiscordId] = useState('');
+  const [adminDashboard, setAdminDashboard] = useState<any>(null);
+  const [adminDashboardError, setAdminDashboardError] = useState('');
+  const [adminDashboardBusy, setAdminDashboardBusy] = useState(false);
+  const [adminManagerFilter, setAdminManagerFilter] = useState('');
 
   async function loadBrokerAccounts() {
     if (role !== 'admin') return;
@@ -115,8 +119,20 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
     finally { setAccountBusy(false); }
   }
 
+  async function loadAdminDashboard() {
+    if (role !== 'admin') return;
+    setAdminDashboardBusy(true); setAdminDashboardError('');
+    try {
+      const response = await fetch('/api/admin-dashboard', { cache: 'no-store' });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || '관리자 현황을 불러오지 못했습니다.');
+      setAdminDashboard(result);
+    } catch (err) { setAdminDashboardError(err instanceof Error ? err.message : '관리자 현황을 불러오지 못했습니다.'); }
+    finally { setAdminDashboardBusy(false); }
+  }
+
   useEffect(() => {
-    if (role === 'admin') void loadBrokerAccounts();
+    if (role === 'admin') { void loadBrokerAccounts(); void loadAdminDashboard(); }
     // Load the admin's broker list once when the dashboard opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [role]);
@@ -329,42 +345,86 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
 
       {page === 'home' && (
         <>
-        {role === 'user' ? (
+        {role === 'admin' ? (
+          <section className="admin-dashboard">
+            <div className="admin-page-heading"><h1>관리자 메인</h1><p className="muted">전체 거래 및 계정 운영 현황</p></div>
+            {adminDashboardError && <p className="error">{adminDashboardError}</p>}
+            {adminDashboardBusy && <div className="empty">전체 현황 불러오는 중...</div>}
+            <div className="admin-stat-grid">
+              <div className="admin-stat"><small>이번 달 전체 횟수</small><strong>{adminDashboard?.current?.count ?? '—'}회</strong><span className={(adminDashboard?.changes?.count ?? 0) >= 0 ? 'positive' : 'negative'}>{adminDashboard ? ((adminDashboard.changes.count >= 0 ? '▲ ' : '▼ ') + Math.abs(adminDashboard.changes.count).toLocaleString('ko-KR') + '회 ' + (adminDashboard.changes.count >= 0 ? '증가' : '감소')) : '집계 중'}</span></div>
+              <div className="admin-stat"><small>이번 달 전체 수입</small><strong>{adminDashboard ? Number(adminDashboard.current.income || 0).toLocaleString('ko-KR') + '원' : '—'}</strong><span className={(adminDashboard?.changes?.income ?? 0) >= 0 ? 'positive' : 'negative'}>{adminDashboard ? ((adminDashboard.changes.income >= 0 ? '▲ ' : '▼ ') + Math.abs(adminDashboard.changes.income).toLocaleString('ko-KR') + '원 ' + (adminDashboard.changes.income >= 0 ? '증가' : '감소')) : '집계 중'}</span></div>
+              <div className="admin-stat"><small>저번 달 전체 횟수</small><strong>{adminDashboard?.previous?.count ?? '—'}회</strong></div>
+              <div className="admin-stat"><small>저번 달 전체 수입</small><strong>{adminDashboard ? Number(adminDashboard.previous.income || 0).toLocaleString('ko-KR') + '원' : '—'}</strong></div>
+            </div>
+            <section className="admin-panel">
+              <h2>계정 관리</h2>
+              <button type="button" className="admin-menu-row" onClick={() => document.getElementById('admin-account-tools')?.scrollIntoView({behavior:'smooth'})}>
+                <span className="admin-menu-icon">♧</span><span><b>중개인 계정 관리</b><small>계정 추가 · 수정 · 삭제</small></span><i>›</i>
+              </button>
+            </section>
+            <section className="admin-panel">
+              <h2>기록 관리</h2>
+              {[
+                ['중개','거래 내역 및 중개 실적','🤝'],
+                ['시측','시측 내역 및 시측 실적','▤'],
+                ['대판','대판 내역 및 실적','▣'],
+                ['대필','대필 내역 및 실적','✎'],
+                ['댈현','댈현 내역 및 실적','▧'],
+                ['커미션','커미션 내역 및 실적','₩'],
+                ['카톡','카톡 내역 및 실적','☏'],
+                ['메시지','채팅 · 임베드 · 첨부파일','▤'],
+                ['사용자','구매자 · 판매자 · 중개인 정보','♙']
+              ].map(([service, description, icon]) => (
+                <button key={service} type="button" className="admin-menu-row" onClick={() => {
+                  setAdminManagerFilter('');
+                  if (service === '중개') setPage('broker-records');
+                  else if (service === '메시지') setPage('broker-records');
+                  else if (service === '사용자') setPage('broker-records');
+                  else openServiceRecords(service);
+                }}>
+                  <span className="admin-menu-icon">{icon}</span><span><b>{service === '메시지' || service === '사용자' ? service + ' 기록' : service + ' 기록'}</b><small>{description}</small></span><i>›</i>
+                </button>
+              ))}
+            </section>
+            <section className="admin-panel">
+              <h2>관리자 로그</h2>
+              <div className="admin-log-grid">
+                <button type="button" className="admin-log-card" onClick={() => setPage('menu')}>
+                  <b>▥ 이용로그</b><small>중개인들의 활동 및 수익 발생 내역</small><strong>실적 로그 확인 →</strong>
+                </button>
+                <button type="button" className="admin-log-card" onClick={() => setPage('menu')}>
+                  <b>⌕ 사용로그</b><small>일반 사용자들의 디스코드 ID 검색 기록</small><strong>검색 이용 로그 확인 →</strong>
+                </button>
+              </div>
+            </section>
+            <section className="admin-panel" id="admin-account-tools">
+              <div className="account-heading"><div><h2>중개인 계정 관리</h2><p className="muted">관리자가 중개인 또는 일반 이용자 계정을 직접 등록합니다.</p></div><button type="button" className="secondary" onClick={() => void loadBrokerAccounts()} disabled={accountBusy}>목록 새로고침</button></div>
+              <form className="account-form" onSubmit={createBrokerAccount}>
+                <label>로그인 아이디<input value={brokerUsername} onChange={e => setBrokerUsername(e.target.value)} placeholder="예: broker01" pattern="[a-z0-9][a-z0-9_.-]{2,29}" minLength={3} maxLength={30} required /></label>
+                <label>초기 비밀번호<input type="password" value={brokerPassword} onChange={e => setBrokerPassword(e.target.value)} placeholder="8자 이상" minLength={8} maxLength={72} required /></label>
+                <div className="account-type-field"><span>계정 유형</span><div className="account-type-buttons"><button type="button" className={brokerAccountType === 'broker' ? 'account-type-active' : 'account-type-inactive'} onClick={() => setBrokerAccountType('broker')}>중개인</button><button type="button" className={brokerAccountType === 'user' ? 'account-type-active' : 'account-type-inactive'} onClick={() => setBrokerAccountType('user')}>일반 이용자</button></div></div>
+                <label>디스코드 사용자 ID<input value={brokerDiscordId} onChange={e => setBrokerDiscordId(e.target.value)} placeholder="숫자 Discord ID" minLength={5} maxLength={25} required /></label>
+                <button type="submit" disabled={accountBusy}>{accountBusy ? '처리 중...' : '계정 등록'}</button>
+              </form>
+              {accountError && <p className="error">{accountError}</p>}
+              {accountNotice && <p className="success">{accountNotice}</p>}
+              <h2 style={{marginTop:24}}>등록된 계정</h2>
+              {brokerAccounts.length === 0 ? <div className="empty">{accountBusy ? '불러오는 중...' : '등록된 계정이 없습니다.'}</div> : <div className="account-list">{brokerAccounts.map(account => <div className="field account-row" key={account.username}><div className="account-details"><strong>{account.username}</strong><small>Discord ID: {account.discord_user_id}</small><small>유형: {account.account_type === 'user' ? '일반 이용자' : '중개인'}</small><small>{account.is_active ? '활성' : '비활성'}</small></div>{editingBrokerUsername === account.username ? <div className="account-edit"><label>디스코드 사용자 ID<input value={editingBrokerDiscordId} onChange={e => setEditingBrokerDiscordId(e.target.value)} inputMode="numeric" minLength={5} maxLength={25} placeholder="숫자 Discord ID" /></label><div className="account-actions"><button type="button" disabled={accountBusy} onClick={() => void saveBrokerDiscordId(account.username)}>저장</button><button type="button" className="secondary" disabled={accountBusy} onClick={() => { setEditingBrokerUsername(null); setEditingBrokerDiscordId(''); }}>취소</button></div></div> : <div className="account-actions"><button type="button" className="secondary" disabled={accountBusy} onClick={() => startEditBrokerAccount(account)}>수정</button><button type="button" className="danger-button" disabled={accountBusy} onClick={() => void deleteBrokerAccount(account)}>삭제</button></div>}</div>)}</div>}
+            </section>
+          </section>
+        ) : role === 'user' ? (
           <section className="card section">
-            <h1>중개기록</h1>
-            <p className="muted">본인이 구매자 또는 판매자로 참여한 중개기록만 확인할 수 있습니다.</p>
+            <h1>중개기록</h1><p className="muted">본인이 구매자 또는 판매자로 참여한 중개기록만 확인할 수 있습니다.</p>
             <button type="button" className="home-record-button" onClick={() => { setPage('broker-records'); void loadOwnRecords(); }}>중개기록 보기</button>
           </section>
         ) : (
           <section className="home-layout">
-            <button type="button" className="home-menu-button" onClick={() => { setPage('menu'); if (role === 'broker') { void loadMemberPerformance(''); void loadOverallPerformance(''); } }}>
-              <span className="home-menu-title">메뉴</span>
-              <span className="home-menu-description">실적 확인하기</span>
+            <button className="home-menu-button" onClick={() => { setPage('menu'); void loadMemberPerformance(''); void loadOverallPerformance(''); }}>
+              <span className="home-menu-title">메뉴</span><span className="home-menu-description">실적 확인하기</span>
             </button>
-            <div className="home-record-buttons">
-              {['중개', '시측', '대판', '대필', '댈현', '커미션', '카톡'].map(service => (
-                <button key={service} type="button" className="home-record-button"
-                  onClick={() => service === '중개' ? setPage('broker-records') : openServiceRecords(service)}>
-                  {service}기록
-                </button>
-              ))}
-            </div>
+            <div className="home-record-buttons">{['중개','시측','대판','대필','댈현','커미션','카톡'].map(service => <button key={service} className="home-record-button" onClick={() => service === '중개' ? setPage('broker-records') : openServiceRecords(service)}>{service}기록</button>)}</div>
           </section>
         )}
-        {role === 'admin' && <section className="card section">
-          <div className="account-heading"><div><h1>이용자 계정 관리</h1><p className="muted">관리자가 중개인 또는 일반 이용자 계정을 직접 등록합니다.</p></div><button type="button" className="secondary" onClick={() => void loadBrokerAccounts()} disabled={accountBusy}>목록 새로고침</button></div>
-          <form className="account-form" onSubmit={createBrokerAccount}>
-            <label>로그인 아이디<input value={brokerUsername} onChange={e => setBrokerUsername(e.target.value)} placeholder="예: broker01 또는 qelvx._" pattern="[a-z0-9][a-z0-9_.-]{2,29}" title="영문 소문자, 숫자, _, -, . 조합 3~30자" minLength={3} maxLength={30} required /></label>
-            <label>초기 비밀번호<input type="password" value={brokerPassword} onChange={e => setBrokerPassword(e.target.value)} placeholder="8자 이상" minLength={8} maxLength={72} required /></label>
-            <div className="account-type-field"><span>계정 유형</span><div className="account-type-buttons"><button type="button" className={brokerAccountType === 'broker' ? 'account-type-active' : 'account-type-inactive'} onClick={() => setBrokerAccountType('broker')}>중개인</button><button type="button" className={brokerAccountType === 'user' ? 'account-type-active' : 'account-type-inactive'} onClick={() => setBrokerAccountType('user')}>일반 이용자</button></div></div>
-            <label>디스코드 사용자 ID<input value={brokerDiscordId} onChange={e => setBrokerDiscordId(e.target.value)} placeholder="숫자 Discord ID" minLength={5} maxLength={25} required /></label>
-            <button type="submit" disabled={accountBusy}>{accountBusy ? '처리 중...' : '계정 등록'}</button>
-          </form>
-          {accountError && <p className="error">{accountError}</p>}
-          {accountNotice && <p className="success">{accountNotice}</p>}
-          <h2 style={{marginTop:24}}>등록된 계정</h2>
-          {brokerAccounts.length === 0 ? <div className="empty">{accountBusy ? '불러오는 중...' : '등록된 계정이 없습니다. 목록 새로고침을 눌러 확인하세요.'}</div> : <div className="account-list">{brokerAccounts.map(account => <div className="field account-row" key={account.username}><div className="account-details"><strong>{account.username}</strong><small>Discord ID: {account.discord_user_id}</small><small>유형: {account.account_type === 'user' ? '일반 이용자' : '중개인'}</small><small>{account.is_active ? '활성' : '비활성'}</small></div>{editingBrokerUsername === account.username ? <div className="account-edit"><label>디스코드 사용자 ID<input value={editingBrokerDiscordId} onChange={e => setEditingBrokerDiscordId(e.target.value)} inputMode="numeric" minLength={5} maxLength={25} placeholder="숫자 Discord ID" /></label><div className="account-actions"><button type="button" disabled={accountBusy} onClick={() => void saveBrokerDiscordId(account.username)}>저장</button><button type="button" className="secondary" disabled={accountBusy} onClick={() => { setEditingBrokerUsername(null); setEditingBrokerDiscordId(''); }}>취소</button></div></div> : <div className="account-actions"><button type="button" className="secondary" disabled={accountBusy} onClick={() => startEditBrokerAccount(account)}>수정</button><button type="button" className="danger-button" disabled={accountBusy} onClick={() => void deleteBrokerAccount(account)}>삭제</button></div>}</div>)}</div>}
-        </section>}
         </>
       )}
 
