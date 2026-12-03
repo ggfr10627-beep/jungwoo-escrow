@@ -38,12 +38,15 @@ function hidePhones(ticket: any) { return removePhoneFields(ticket); }
 
 export async function GET(req: Request) {
   const session = await getCurrentSession();
-  if (!session) return NextResponse.json({ error: '접근 권한이 없습니다.' }, { status: 403 });
+  const role = session?.role || 'guest';
 
   const { searchParams } = new URL(req.url);
   const type = searchParams.get('type');
   const keyword = searchParams.get('q')?.trim() || '';
-  if (session.role !== 'user' && (!['name', 'discord'].includes(type || '') || !keyword || keyword.length > 100)) {
+  if (role === 'guest' && (type !== 'discord' || !/^\\d{5,25}$/.test(keyword))) {
+    return NextResponse.json({ error: '디스코드 사용자 ID를 입력해 주세요.' }, { status: 400 });
+  }
+  if (role !== 'user' && role !== 'guest' && (!['name', 'discord'].includes(type || '') || !keyword || keyword.length > 100)) {
     return NextResponse.json({ error: '검색어를 확인해 주세요.' }, { status: 400 });
   }
 
@@ -54,15 +57,15 @@ export async function GET(req: Request) {
 
   for (let offset = 0; offset < maxRows; offset += pageSize) {
     let query = db.from('escrow_tickets').select('*').order('created_at', { ascending: false });
-    if (session.role === 'broker') query = query.eq('broker_id', session.discordUserId);
-    if (session.role === 'user') query = query.or(`buyer_id.eq.${session.discordUserId},seller_id.eq.${session.discordUserId}`);
+    if (session?.role === 'broker') query = query.eq('broker_id', session.discordUserId);
+    if (session?.role === 'user') query = query.or(`buyer_id.eq.${session.discordUserId},seller_id.eq.${session.discordUserId}`);
     const result = await query.range(offset, offset + pageSize - 1);
     if (result.error) return NextResponse.json({ error: '중개 기록 조회에 실패했습니다: ' + result.error.message }, { status: 500 });
     tickets.push(...(result.data || []));
     if (!result.data || result.data.length < pageSize) break;
   }
 
-  const matched = session.role === 'user' ? tickets : tickets.filter(ticket => {
+  const matched = role === 'user' ? tickets : tickets.filter(ticket => {
     const roles = ['buyer', 'seller', 'broker'] as const;
     return roles.some(role => type === 'discord'
       ? getDiscordId(ticket, role) === keyword
@@ -81,11 +84,15 @@ export async function GET(req: Request) {
   }
   const records = await Promise.all(matched.map(async ticket => {
     const data = toObject(ticket.ticket_data); const transactionId = ticket.transaction_id || data.transaction_id;
-    const rawTicket = session.role === 'user' ? hidePhones(ticket) : ticket;
+    const rawTicket = (role === 'user' || role === 'guest') ? hidePhones(ticket) : ticket;
     const rawMessages = messages.filter(message => message.transaction_id === transactionId);
-    const safeMessages = session.role === 'user' ? redactPhoneText(rawMessages) : rawMessages;
+    const safeMessages = (role === 'user' || role === 'guest') ? redactPhoneText(rawMessages) : rawMessages;
     const [ticketWithImages, messagesWithImages] = await Promise.all([addSignedStorageUrls(db, rawTicket), addSignedStorageUrls(db, safeMessages)]);
     return { ticket: ticketWithImages, messages: messagesWithImages };
   }));
+  if (role === 'guest') {
+    const logged = await db.from('search_usage_logs').insert({ searched_discord_id: keyword });
+    if (logged.error) console.error('[record-search] usage log insert failed:', logged.error.message);
+  }
   return NextResponse.json({ records, total: records.length }, { headers: { 'Cache-Control': 'no-store' } });
 }
