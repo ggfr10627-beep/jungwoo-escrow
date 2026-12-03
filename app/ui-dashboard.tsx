@@ -10,6 +10,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
   const [discordId, setDiscordId] = useState('');
   const [records, setRecords] = useState<RecordData[]>([]);
   const [record, setRecord] = useState<RecordData | null>(null);
+  const [brokerageFilter, setBrokerageFilter] = useState<'all' | '판구중개' | '계교중개'>('all');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [searchType, setSearchType] = useState<'name' | 'discord'>(role === 'guest' ? 'discord' : 'name');
@@ -325,9 +326,22 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
     }
   };
 
+  const ticketData = object(t?.ticket_data || {});
+  const isExchangeRecord = String(ticketData.brokerage_type || t?.brokerage_type || '') === '계교중개';
   const buyer = object(t?.buyer_info || data.buyer_info || data.buyer);
   const seller = object(t?.seller_info || data.seller_info || data.seller);
   const broker = object(t?.broker_info || data.broker_info || data.broker);
+  const exchangeState = Number(ticketData.exchange_state || 0);
+  const exchangeStageLabels: Record<number, string> = {
+    0: '계교 진행 대기', 1: '거래자 1 → 중개자 양도 요청', 2: '중개자 수령 확인 대기',
+    3: '거래자 1 양도 확인 대기', 4: '중개자 → 거래자 2 전달',
+    5: '거래자 2 수령 확인 대기', 6: '양측 최종 확인'
+  };
+  const ticketBrokerageType = (ticket: any) => {
+    const ticketData = object(ticket?.ticket_data);
+    return String(ticket?.brokerage_type || ticketData.brokerage_type || '') === '계교중개' ? '계교중개' : '판구중개';
+  };
+  const filteredRecords = records.filter(item => brokerageFilter === 'all' || ticketBrokerageType(item.ticket) === brokerageFilter);
 
   const val = (obj: any, ...keys: string[]) => {
     for (const k of keys) {
@@ -499,7 +513,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
             </div>
             <h2 style={{marginTop:20}}>서비스별 이번 달 실적</h2>
             <div style={{display:'grid', gap:9}}>
-              <div className="field"><strong>중개</strong><span>{overallPerformance.broker.count || 0}회 · {Number(overallPerformance.broker.totalFee || 0).toLocaleString('ko-KR')}원</span></div>
+              <div className="field"><strong>중개 전체</strong><span>{overallPerformance.broker.count || 0}회 · {Number(overallPerformance.broker.totalFee || 0).toLocaleString('ko-KR')}원</span><small>판구 {overallPerformance.broker.typeStats?.['판구중개']?.count || 0}회 · 계교 {overallPerformance.broker.typeStats?.['계교중개']?.count || 0}회</small></div>
               {(overallPerformance.services.services || []).map((item:any) => <div className="field" key={item.service}><strong>{item.service}</strong><span>{item.count}회 · {Number(item.totalIncome || 0).toLocaleString('ko-KR')}원</span></div>)}
             </div>
           </>}
@@ -569,12 +583,15 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
         <section className="card">
           <h1>{selectedService}기록</h1>
           <p className="muted">{role === 'admin' ? '등록된 관리자별 누적 횟수와 해당 관리자의 기록을 확인합니다.' : '디스코드 사용자 ID로 해당 서비스 기록을 조회합니다.'}</p>
-          {role === 'admin' && <section className="manager-summary">
+          <div className="brokerage-filter-tabs" aria-label="중개 유형 필터">
+          {(['all', '판구중개', '계교중개'] as const).map(type => <button key={type} type="button" className={brokerageFilter === type ? 'nav-active' : 'nav-button'} onClick={() => { setBrokerageFilter(type); setRecord(null); }}>{type === 'all' ? '전체' : type}</button>)}
+        </div>
+        {role === 'admin' && <section className="manager-summary">
             <h2>등록된 관리자별 {selectedService} 횟수</h2>
             {(adminDashboard?.managerStats?.[selectedService] || []).length ? adminDashboard.managerStats[selectedService].map((manager:any) => (
               <button type="button" key={manager.discordId} className={adminManagerFilter === manager.discordId ? 'manager-stat-row selected' : 'manager-stat-row'}
                 onClick={() => setAdminManagerFilter(current => current === manager.discordId ? '' : manager.discordId)}>
-                <span><b>{manager.name}</b><small>Discord ID: {manager.discordId}</small></span><strong>{manager.count}회</strong>
+                <span><b>{manager.name}</b><small>Discord ID: {manager.discordId}</small><small>판구 {manager.panGuCount || 0}회 · 계교 {manager.exchangeCount || 0}회</small></span><strong>{manager.count}회</strong>
               </button>
             )) : <div className="empty">등록된 관리자 또는 실적이 없습니다.</div>}
             {adminManagerFilter && <button type="button" className="secondary" onClick={() => setAdminManagerFilter('')}>전체 관리자 기록 보기</button>}
@@ -611,8 +628,10 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
           {performanceError && <p className="error">{performanceError}</p>}
           {performance && <>
             <div className="performance-type-grid">
-              <div className="field"><small>이번 달 중개 횟수</small><strong>{performance.count}회</strong></div>
-              <div className="field"><small>이번 달 누적 중개비</small><strong>{Number(performance.totalFee || 0).toLocaleString('ko-KR')}원</strong></div>
+              <div className="field"><small>전체 중개 횟수</small><strong>{performance.count}회</strong></div>
+              <div className="field"><small>전체 누적 중개비</small><strong>{Number(performance.totalFee || 0).toLocaleString('ko-KR')}원</strong></div>
+              <div className="field brokerage-stat-pangu"><small>판구중개</small><strong>{performance.typeStats?.['판구중개']?.count || 0}회</strong><span>{Number(performance.typeStats?.['판구중개']?.totalFee || 0).toLocaleString('ko-KR')}원</span></div>
+              <div className="field brokerage-stat-exchange"><small>계교중개</small><strong>{performance.typeStats?.['계교중개']?.count || 0}회</strong><span>{Number(performance.typeStats?.['계교중개']?.totalFee || 0).toLocaleString('ko-KR')}원</span></div>
             </div>
             <div className="field" style={{marginTop:12, display:'grid', gap:6}}>
               <small>지난달과 비교</small>
@@ -624,7 +643,8 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
             {performance.records?.length ? <div style={{display:'grid', gap:10}}>{performance.records.map((item:any, index:number) => <div className="field" key={`${item.transactionId}-${index}`}>
               <strong>중개번호: {item.transactionId}</strong>
               <small>{item.date}</small>
-              <span>구매자: {item.buyer} · 판매자: {item.seller}</span>
+              <span>{item.brokerageType === '계교중개' ? `거래자 1: ${item.trader1 || item.seller} · 거래자 2: ${item.trader2 || item.buyer}` : `구매자: ${item.buyer} · 판매자: ${item.seller}`}</span>
+              <span className="muted">유형: {item.brokerageType || '판구중개'}</span>
               <span>거래 내용: {item.activity}</span>
               <span>거래 금액: {item.amount}</span>
               <span>중개비: {Number(item.fee || 0).toLocaleString('ko-KR')}원</span>
@@ -676,7 +696,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
           {role === 'user' ? '등록된 Discord ID로 본인 거래기록을 자동 조회합니다.' : role === 'admin' ? '등록된 관리자별 중개 횟수를 확인합니다.' : '실명 또는 디스코드 아이디로 참여한 중개 기록을 검색합니다.'}
         </p>
         {role === 'admin' && <section className="manager-summary">
-          <h2>등록된 관리자별 중개 횟수</h2>
+          <h2>등록된 관리자별 중개 실적</h2>
           {(adminDashboard?.managerStats?.['중개'] || []).length ? adminDashboard.managerStats['중개'].map((manager:any) => (
             <button type="button" key={manager.discordId} className="manager-stat-row" onClick={() => void loadBrokerRecordsForManager(manager.discordId)}>
               <span><b>{manager.name}</b><small>Discord ID: {manager.discordId}</small></span><strong>{manager.count}회</strong>
@@ -755,12 +775,12 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
         {error && <p className="error">{error}</p>}
       </section>
 
-      {records.length > 0 && (
+      {filteredRecords.length > 0 && (
         <section className="card section">
-          <h2>{role === 'user' ? '중개기록' : '검색 결과'} ({records.length}건)</h2>
+          <h2>{role === 'user' ? '중개기록' : '검색 결과'} ({filteredRecords.length}건)</h2>
 
           <div style={{ display: 'grid', gap: 12 }}>
-            {records.map((item, index) => {
+            {filteredRecords.map((item, index) => {
               const ticket = item.ticket;
 
               return (
@@ -779,15 +799,16 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
                   }}
                 >
                   <strong>
-                    중개번호: {ticketNumber(item)}
+                    {ticketBrokerageType(ticket)} · {ticketNumber(item)}
                   </strong>
 
-                  <div style={{ marginTop: 10, fontSize: 13 }}>
-                    구매자: {personName(ticket, 'buyer')}
-                  </div>
-                  <div style={{ fontSize: 13 }}>
-                    판매자: {personName(ticket, 'seller')}
-                  </div>
+                  {ticketBrokerageType(ticket) === '계교중개' ? <>
+                    <div style={{ marginTop: 10, fontSize: 13 }}>거래자 1: {personName(ticket, 'seller')}</div>
+                    <div style={{ fontSize: 13 }}>거래자 2: {personName(ticket, 'buyer')}</div>
+                  </> : <>
+                    <div style={{ marginTop: 10, fontSize: 13 }}>구매자: {personName(ticket, 'buyer')}</div>
+                    <div style={{ fontSize: 13 }}>판매자: {personName(ticket, 'seller')}</div>
+                  </>}
                   <div style={{ fontSize: 13 }}>
                     중개자: {personName(ticket, 'broker')}
                   </div>
@@ -805,7 +826,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
         <>
           <section className="card section">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2>중개 정보</h2>
+              <h2>{isExchangeRecord ? '계교중개 상세' : '판구중개 상세'}</h2>
               <button type="button" className="logout" onClick={() => setRecord(null)}>
                 닫기
               </button>
@@ -818,14 +839,14 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
               </div>
 
               <div className="field">
-                <small>구매자</small>
+                <small>{isExchangeRecord ? '거래자 2' : '구매자'}</small>
                 <strong>{val(buyer, 'real_name', 'name', 'username', 'nickname')}</strong>
                 <small>Discord ID: {personId(t, 'buyer')}</small>
                 {(role === 'admin' || role === 'broker') && <small>전화번호: {personPhone(buyer)}</small>}
               </div>
 
               <div className="field">
-                <small>판매자</small>
+                <small>{isExchangeRecord ? '거래자 1' : '판매자'}</small>
                 <strong>{val(seller, 'real_name', 'name', 'username', 'nickname')}</strong>
                 <small>Discord ID: {personId(t, 'seller')}</small>
                 {(role === 'admin' || role === 'broker') && <small>전화번호: {personPhone(seller)}</small>}
@@ -838,6 +859,18 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
               </div>
             </div>
           </section>
+
+          {isExchangeRecord && <section className="card section exchange-progress-card">
+            <h2>계교 양도 진행</h2>
+            <div className="exchange-current-stage"><small>현재 진행 단계</small><strong>{ticketData.status === 'completed' || ticketData.exchange_final_trader1 && ticketData.exchange_final_trader2 ? '양도 완료' : (exchangeStageLabels[exchangeState] || '진행 상태 확인 필요')}</strong></div>
+            <div className="exchange-confirm-grid">
+              <div className="field"><small>거래자 1 양도 확인</small><strong>{ticketData.exchange_trader1_confirmed ? '확인 완료' : '대기'}</strong></div>
+              <div className="field"><small>거래자 2 양도 확인</small><strong>{ticketData.exchange_trader2_confirmed ? '확인 완료' : '대기'}</strong></div>
+              <div className="field"><small>거래자 1 최종 확인</small><strong>{ticketData.exchange_final_trader1 ? '확인 완료' : '대기'}</strong></div>
+              <div className="field"><small>거래자 2 최종 확인</small><strong>{ticketData.exchange_final_trader2 ? '확인 완료' : '대기'}</strong></div>
+            </div>
+            <div className="exchange-participants"><span>거래자 1 Discord ID: {ticketData.trader1_id || ticketData.opener || '정보 없음'}</span><span>거래자 2 Discord ID: {ticketData.trader2_id || '정보 없음'}</span><span>중개자 Discord ID: {t?.broker_id || ticketData.admin_id || '정보 없음'}</span></div>
+          </section>}
 
           <section className="card section">
             <h2>채팅 내역 ({record.messages.length}개)</h2>
@@ -860,6 +893,14 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
                     <div className="msgbody">
                       {m.content || '(내용 없음)'}
                     </div>
+                    {(Array.isArray(m.embeds) ? m.embeds : m.embed ? [m.embed] : Array.isArray(m.raw_message?.embeds) ? m.raw_message.embeds : []).map((embed: any, embedIndex: number) => <div className="discord-embed" key={embedIndex}>
+                      {embed.author?.name && <small className="discord-embed-author">{embed.author.name}</small>}
+                      {embed.title && <strong>{embed.title}</strong>}
+                      {embed.description && <p>{embed.description}</p>}
+                      {Array.isArray(embed.fields) && embed.fields.map((field: any, fieldIndex: number) => <div className="discord-embed-field" key={fieldIndex}><b>{field.name}</b><span>{field.value}</span></div>)}
+                      {embed.image?.url && <img src={embed.image.url} alt="임베드 이미지" />}
+                      {embed.footer?.text && <small className="discord-embed-footer">{embed.footer.text}</small>}
+                    </div>)}
 
                     {Array.isArray(m.attachments) &&
                       m.attachments.map((a: any, i: number) => {
