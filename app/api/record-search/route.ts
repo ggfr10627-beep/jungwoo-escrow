@@ -70,15 +70,17 @@ export async function GET(req: Request) {
 
   for (let offset = 0; offset < maxRows; offset += pageSize) {
     let query = db.from('escrow_tickets').select('*').order('created_at', { ascending: false });
-    if (session?.role === 'broker') query = query.eq('broker_id', session.discordUserId);
-    if (session?.role === 'user') query = query.or(`buyer_id.eq.${session.discordUserId},seller_id.eq.${session.discordUserId},ticket_data->>trader1_id.eq.${session.discordUserId},ticket_data->>trader2_id.eq.${session.discordUserId}`);
+    // Explicit searches match the entered Discord ID across buyer, seller and broker.
+    // Own-record filtering applies only to the no-query personal records view.
+    if (!type && !keyword && session?.role === 'broker') query = query.eq('broker_id', session.discordUserId);
+    if (!type && !keyword && session?.role === 'user') query = query.or(`buyer_id.eq.${session.discordUserId},seller_id.eq.${session.discordUserId},ticket_data->>trader1_id.eq.${session.discordUserId},ticket_data->>trader2_id.eq.${session.discordUserId}`);
     const result = await query.range(offset, offset + pageSize - 1);
     if (result.error) return NextResponse.json({ error: '중개 기록 조회에 실패했습니다: ' + result.error.message }, { status: 500 });
     tickets.push(...(result.data || []));
     if (!result.data || result.data.length < pageSize) break;
   }
 
-  const matched = role === 'user' ? tickets : tickets.filter(ticket => {
+  const matched = role === 'user' && !type && !keyword ? tickets : tickets.filter(ticket => {
     const roles = ['buyer', 'seller', 'broker'] as const;
     return roles.some(role => type === 'discord'
       ? getDiscordIds(ticket, role).includes(keyword)
