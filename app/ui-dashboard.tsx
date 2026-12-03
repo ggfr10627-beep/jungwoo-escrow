@@ -699,7 +699,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
           <h2>등록된 관리자별 중개 실적</h2>
           {(adminDashboard?.managerStats?.['중개'] || []).length ? adminDashboard.managerStats['중개'].map((manager:any) => (
             <button type="button" key={manager.discordId} className="manager-stat-row" onClick={() => void loadBrokerRecordsForManager(manager.discordId)}>
-              <span><b>{manager.name}</b><small>Discord ID: {manager.discordId}</small><small>판구 {manager.panGuCount || 0}회 · 계교 {manager.exchangeCount || 0}회</small></span><strong>{manager.count}회</strong>
+              <span><b>{manager.name}</b><small>Discord ID: {manager.discordId}</small><small>판구 {manager.panGuCount || 0}회 · {Number(manager.panGuIncome || 0).toLocaleString('ko-KR')}원</small><small>계교 {manager.exchangeCount || 0}회 · {Number(manager.exchangeIncome || 0).toLocaleString('ko-KR')}원</small></span><strong>{manager.count}회</strong>
             </button>
           )) : <div className="empty">등록된 관리자 또는 중개 실적이 없습니다.</div>}
         </section>}
@@ -841,14 +841,14 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
               <div className="field">
                 <small>{isExchangeRecord ? '거래자 2' : '구매자'}</small>
                 <strong>{val(buyer, 'real_name', 'name', 'username', 'nickname')}</strong>
-                <small>Discord ID: {personId(t, 'buyer')}</small>
+                <small>Discord ID: {isExchangeRecord ? (ticketData.trader2_id || '정보 없음') : personId(t, 'buyer')}</small>
                 {(role === 'admin' || role === 'broker') && <small>전화번호: {personPhone(buyer)}</small>}
               </div>
 
               <div className="field">
                 <small>{isExchangeRecord ? '거래자 1' : '판매자'}</small>
                 <strong>{val(seller, 'real_name', 'name', 'username', 'nickname')}</strong>
-                <small>Discord ID: {personId(t, 'seller')}</small>
+                <small>Discord ID: {isExchangeRecord ? (ticketData.trader1_id || ticketData.opener || '정보 없음') : personId(t, 'seller')}</small>
                 {(role === 'admin' || role === 'broker') && <small>전화번호: {personPhone(seller)}</small>}
               </div>
 
