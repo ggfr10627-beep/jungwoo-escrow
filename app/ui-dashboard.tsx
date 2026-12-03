@@ -564,7 +564,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
               </button>
             )) : <div className="empty">등록된 관리자 또는 실적이 없습니다.</div>}
             {adminManagerFilter && <button type="button" className="secondary" onClick={() => setAdminManagerFilter('')}>전체 관리자 기록 보기</button>}
-          </section>
+          </section>}
           {selectedService === '시측' && <div className="type-tabs">
             {(['all', '대필', '고번'] as const).map(type => <button type="button" key={type} className={situkType === type ? 'nav-active' : 'nav-button'} onClick={() => setSitukType(type)}>{type === 'all' ? '전체' : type}</button>)}
           </div>}
