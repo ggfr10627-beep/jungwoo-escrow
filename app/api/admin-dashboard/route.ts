@@ -50,11 +50,9 @@ export async function GET() {
     const bounds = monthWindow();
     const [ticketsResult, servicesResult, accountsResult] = await Promise.all([
       db.from('escrow_tickets').select('broker_id,broker_info,ticket_data,brokerage_fee,created_at')
-        .gte('created_at', bounds.previousStart.toISOString()).lt('created_at', bounds.end.toISOString())
         .order('created_at', { ascending: false }).limit(20000),
       db.from('service_records').select('service,subtype,admin_discord_id,price_won,completed_at')
-        .eq('status', 'completed').gte('completed_at', bounds.previousStart.toISOString())
-        .lt('completed_at', bounds.end.toISOString()).order('completed_at', { ascending: false }).limit(20000),
+        .eq('status', 'completed').order('completed_at', { ascending: false }).limit(20000),
       db.from('broker_accounts').select('username,discord_user_id,account_type,is_active')
         .eq('is_active', true).eq('account_type', 'broker').order('created_at', { ascending: true })
     ]);
@@ -89,7 +87,7 @@ export async function GET() {
         grouped.set(id, { discordId: id, name: account.username, count: 0, income: 0 });
       }
       if (service === '중개') {
-        for (const row of currentTickets) {
+        for (const row of tickets) {
           const id = String(row.broker_id || '');
           if (!id) continue;
           const info = obj(row.broker_info || obj(row.ticket_data).broker_info || obj(row.ticket_data).broker);
@@ -99,7 +97,7 @@ export async function GET() {
           grouped.set(id, item);
         }
       } else {
-        for (const row of currentServices.filter(item => item.service === service)) {
+        for (const row of serviceRows.filter(item => item.service === service)) {
           const id = String(row.admin_discord_id || '');
           if (!id) continue;
           const item = grouped.get(id) || { discordId: id, name: nameById.get(id) || id, count: 0, income: 0 };
