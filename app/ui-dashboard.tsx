@@ -339,7 +339,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
   };
   const ticketBrokerageType = (ticket: any) => {
     const ticketData = object(ticket?.ticket_data);
-    return String(ticket?.brokerage_type || ticketData.brokerage_type || '') === '계교중개' ? '계교중개' : '판구중개';
+    return String(ticketData.brokerage_type || ticket?.brokerage_type || '') === '계교중개' ? '계교중개' : '판구중개';
   };
   const filteredRecords = records.filter(item => brokerageFilter === 'all' || ticketBrokerageType(item.ticket) === brokerageFilter);
 
