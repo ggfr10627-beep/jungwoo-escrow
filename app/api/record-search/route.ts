@@ -19,11 +19,23 @@ function getName(ticket: any, role: 'buyer' | 'seller' | 'broker') {
   const candidates = [person.real_name, person.name, person.full_name, person.fullname, person.username, person.nickname, data[`${role}_name`], ticket[`${role}_name`]];
   return candidates.find(value => typeof value === 'string' && value.trim())?.trim() || '';
 }
-function getDiscordId(ticket: any, role: 'buyer' | 'seller' | 'broker') {
-  const data = toObject(ticket.ticket_data); const person = getPerson(ticket, role);
-  const exchangeParticipantId = role === 'seller' ? data.trader1_id : role === 'buyer' ? data.trader2_id : data.admin_id;
-  const candidates = [ticket[`${role}_id`], data[`${role}_id`], exchangeParticipantId, person.discord_id, person.user_id, person.discord_user_id];
-  return candidates.find(value => value !== undefined && value !== null && String(value).trim())?.toString() || '';
+function getDiscordIds(ticket: any, role: 'buyer' | 'seller' | 'broker'): string[] {
+  const data = toObject(ticket.ticket_data);
+  const person = getPerson(ticket, role);
+  const exchangeParticipantId = role === 'seller' ? data.trader1_id : role === 'buyer' ? data.trader2_id : undefined;
+  const candidates = [
+    ticket[`${role}_id`],
+    data[`${role}_id`],
+    exchangeParticipantId,
+    data[`${role}_discord_id`],
+    person.discord_id,
+    person.user_id,
+    person.discord_user_id,
+    ...(role === 'broker' ? [data.admin_id, data.broker_id, ticket.admin_id] : []),
+  ];
+  return [...new Set(candidates
+    .filter(value => value !== undefined && value !== null && String(value).trim())
+    .map(value => String(value).trim()))];
 }
 function removePhoneFields(value: any): any {
   if (Array.isArray(value)) return value.map(removePhoneFields);
@@ -69,7 +81,7 @@ export async function GET(req: Request) {
   const matched = role === 'user' ? tickets : tickets.filter(ticket => {
     const roles = ['buyer', 'seller', 'broker'] as const;
     return roles.some(role => type === 'discord'
-      ? getDiscordId(ticket, role) === keyword
+      ? getDiscordIds(ticket, role).includes(keyword)
       : getName(ticket, role).toLocaleLowerCase().includes(keyword.toLocaleLowerCase()));
   });
 
