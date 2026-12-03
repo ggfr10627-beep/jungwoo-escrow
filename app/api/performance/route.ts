@@ -62,10 +62,18 @@ function kstMonthWindow(date: Date) {
   const previousStart = new Date(Date.UTC(year, month - 2, 1) - 9 * 60 * 60 * 1000);
   return { year, month, start, end, previousStart };
 }
+function brokerageType(ticket: any): '판구중개' | '계교중개' {
+  const data = asObject(ticket.ticket_data);
+  return firstText(data.brokerage_type, ticket.brokerage_type) === '계교중개' ? '계교중개' : '판구중개';
+}
 function toPerformanceRecord(ticket: any) {
   const created = ticket.created_at ? new Date(ticket.created_at) : null;
+  const data = asObject(ticket.ticket_data);
   return {
-    transactionId: firstText(ticket.transaction_id, asObject(ticket.ticket_data).transaction_id, ticket.channel_id) || '번호 없음',
+    brokerageType: brokerageType(ticket),
+    trader1: personName(ticket, 'seller'),
+    trader2: personName(ticket, 'buyer'),
+    transactionId: firstText(ticket.transaction_id, data.transaction_id, ticket.channel_id) || '번호 없음',
     date: created && !Number.isNaN(created.getTime()) ? new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(created) : '날짜 정보 없음',
     buyer: personName(ticket, 'buyer'),
     seller: personName(ticket, 'seller'),
@@ -113,7 +121,11 @@ export async function GET(req: Request) {
     ? { available: false, label: '비교 데이터 없음 (첫 달)', countChange: null, feeChange: null }
     : { available: true, label: '지난달 대비', countChange: current.length - previousCount, feeChange: totalFee(current) - previousFee };
   const records = current.map(toPerformanceRecord);
-  const base = { month: monthLabel, count: current.length, totalFee: totalFee(current), comparison, records };
+  const typeStats = {
+    '판구중개': { count: current.filter(ticket => brokerageType(ticket) === '판구중개').length, totalFee: totalFee(current.filter(ticket => brokerageType(ticket) === '판구중개')) },
+    '계교중개': { count: current.filter(ticket => brokerageType(ticket) === '계교중개').length, totalFee: totalFee(current.filter(ticket => brokerageType(ticket) === '계교중개')) }
+  };
+  const base = { month: monthLabel, count: current.length, totalFee: totalFee(current), comparison, typeStats, records };
 
   if (session.role === 'broker') return NextResponse.json({ role: 'broker', discordId: targetDiscordId, ...base }, { headers: { 'Cache-Control': 'no-store' } });
 

@@ -81,26 +81,30 @@ export async function GET() {
     const managerStats: Record<string, any[]> = {};
     const services = ['중개', ...SERVICES];
     for (const service of services) {
-      const grouped = new Map<string, { discordId: string; name: string; count: number; income: number }>();
+      const grouped = new Map<string, { discordId: string; name: string; count: number; income: number; panGuCount: number; panGuIncome: number; exchangeCount: number; exchangeIncome: number }>();
       for (const account of accounts) {
         const id = String(account.discord_user_id);
-        grouped.set(id, { discordId: id, name: account.username, count: 0, income: 0 });
+        grouped.set(id, { discordId: id, name: account.username, count: 0, income: 0, panGuCount: 0, panGuIncome: 0, exchangeCount: 0, exchangeIncome: 0 });
       }
       if (service === '중개') {
         for (const row of tickets) {
           const id = String(row.broker_id || '');
           if (!id) continue;
           const info = obj(row.broker_info || obj(row.ticket_data).broker_info || obj(row.ticket_data).broker);
-          const item = grouped.get(id) || { discordId: id, name: nameById.get(id) || String(info.real_name || info.name || id), count: 0, income: 0 };
+          const item = grouped.get(id) || { discordId: id, name: nameById.get(id) || String(info.real_name || info.name || id), count: 0, income: 0, panGuCount: 0, panGuIncome: 0, exchangeCount: 0, exchangeIncome: 0 };
+          const brokerageType = String(obj(row.ticket_data).brokerage_type || '') === '계교중개' ? '계교중개' : '판구중개';
+          const rowFee = fee(row);
           item.count += 1;
-          item.income += fee(row);
+          item.income += rowFee;
+          if (brokerageType === '계교중개') { item.exchangeCount += 1; item.exchangeIncome += rowFee; }
+          else { item.panGuCount += 1; item.panGuIncome += rowFee; }
           grouped.set(id, item);
         }
       } else {
         for (const row of serviceRows.filter(item => item.service === service)) {
           const id = String(row.admin_discord_id || '');
           if (!id) continue;
-          const item = grouped.get(id) || { discordId: id, name: nameById.get(id) || id, count: 0, income: 0 };
+          const item = grouped.get(id) || { discordId: id, name: nameById.get(id) || id, count: 0, income: 0, panGuCount: 0, panGuIncome: 0, exchangeCount: 0, exchangeIncome: 0 };
           item.count += 1;
           item.income += Number(row.price_won || 0);
           grouped.set(id, item);

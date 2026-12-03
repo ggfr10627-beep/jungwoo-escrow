@@ -44,7 +44,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ number:
   if (!ticket) return NextResponse.json({ error: ticketError?.message?.includes('transaction_id') ? '현재 테이블의 중개번호 컬럼 구조를 확인해야 합니다. 저장 코드와 실제 컬럼명을 맞춰야 합니다.' : '해당 중개번호의 기록을 찾지 못했습니다.' }, { status: 404 });
 
   // 일반 이용자는 본인이 구매자 또는 판매자인 거래만 볼 수 있습니다.
-  if (session.role === 'user' && ticket.buyer_id !== session.discordUserId && ticket.seller_id !== session.discordUserId) {
+  const ticketData = asObject(ticket.ticket_data);
+  if (session.role === 'user' && ticket.buyer_id !== session.discordUserId && ticket.seller_id !== session.discordUserId && String(ticketData.trader1_id || '') !== session.discordUserId && String(ticketData.trader2_id || '') !== session.discordUserId) {
     return NextResponse.json({ error: '본인이 참여한 거래만 조회할 수 있습니다.' }, { status: 404 });
   }
   if (session.role === 'broker' && ticket.broker_id !== session.discordUserId) {
