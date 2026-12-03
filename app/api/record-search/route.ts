@@ -57,8 +57,8 @@ export async function GET(req: Request) {
 
   for (let offset = 0; offset < maxRows; offset += pageSize) {
     let query = db.from('escrow_tickets').select('*').order('created_at', { ascending: false });
-    if (role === 'broker') query = query.eq('broker_id', session!.discordUserId);
-    if (role === 'user') query = query.or(`buyer_id.eq.${session!.discordUserId},seller_id.eq.${session!.discordUserId}`);
+    if (session?.role === 'broker') query = query.eq('broker_id', session.discordUserId);
+    if (session?.role === 'user') query = query.or(`buyer_id.eq.${session.discordUserId},seller_id.eq.${session.discordUserId}`);
     const result = await query.range(offset, offset + pageSize - 1);
     if (result.error) return NextResponse.json({ error: '중개 기록 조회에 실패했습니다: ' + result.error.message }, { status: 500 });
     tickets.push(...(result.data || []));
