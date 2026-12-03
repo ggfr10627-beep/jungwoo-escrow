@@ -942,17 +942,25 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
                 if (Array.isArray(value)) value.forEach(item => add(item, label));
                 else if (value) add(value, label);
               };
-              // Legacy image URLs are read only from the existing DB ticket fields.
-              addList(ticketData.deposit_images, '거래금 입금 증빙', addLegacyDbUrl);
-              addLegacyDbUrl(ticketData.deposit_image, '거래금 입금 증빙');
-              addList(ticketData.brokerage_deposit_images, '중개비 입금 증빙', addLegacyDbUrl);
-              addLegacyDbUrl(ticketData.brokerage_deposit_image, '중개비 입금 증빙');
-              // New evidence is rendered only when a permanent Storage object is recorded in DB.
+              // Prefer permanent private-Storage objects. The API signs these URLs
+              // afresh for each request, so the evidence remains viewable long-term.
               addList(ticketData.deposit_storage_images, '거래금 입금 증빙', addStorage);
               addList(ticketData.brokerage_deposit_storage_images, '중개비 입금 증빙', addStorage);
               const split = ticketData.brokerage_split_deposits && typeof ticketData.brokerage_split_deposits === 'object' ? ticketData.brokerage_split_deposits : {};
               for (const role of ['buyer', 'seller']) {
                 addList(split[role]?.storage_images, role === 'buyer' ? '구매자 중개비 증빙' : '판매자 중개비 증빙', addStorage);
+              }
+              // Use expiring Discord CDN links only for historical rows that have
+              // no permanent copy. Never show both a permanent image and its stale URL.
+              if (found.length === 0) {
+                addList(ticketData.deposit_images, '거래금 입금 증빙', addLegacyDbUrl);
+                addLegacyDbUrl(ticketData.deposit_image, '거래금 입금 증빙');
+                addList(ticketData.brokerage_deposit_images, '중개비 입금 증빙', addLegacyDbUrl);
+                addLegacyDbUrl(ticketData.brokerage_deposit_image, '중개비 입금 증빙');
+                for (const role of ['buyer', 'seller']) {
+                  addList(split[role]?.images, role === 'buyer' ? '구매자 중개비 증빙' : '판매자 중개비 증빙', addLegacyDbUrl);
+                  addLegacyDbUrl(split[role]?.image, role === 'buyer' ? '구매자 중개비 증빙' : '판매자 중개비 증빙');
+                }
               }
               return found.length ? (
                 <div className="evidence-gallery">
