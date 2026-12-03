@@ -926,7 +926,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
               const addLegacyDbUrl = (value: any, label: string) => {
                 if (typeof value !== 'string') return;
                 for (const url of value.split(/\s+/).filter(Boolean)) {
-                  if (/^https?:\\/\\//i.test(url) && !seen.has(url)) {
+                  if ((url.startsWith('https://') || url.startsWith('http://')) && !seen.has(url)) {
                     seen.add(url); found.push({ url, label });
                   }
                 }
@@ -935,7 +935,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
                 const storage = value?.storage && typeof value.storage === 'object' ? value.storage : value;
                 const path = storage?.path || storage?.storage_path;
                 const url = value?.signed_url || storage?.signed_url;
-                if (typeof path !== 'string' || !path || typeof url !== 'string' || !/^https?:\\/\\//i.test(url) || seen.has(path)) return;
+                if (typeof path !== 'string' || !path || typeof url !== 'string' || !(url.startsWith('https://') || url.startsWith('http://')) || seen.has(path)) return;
                 seen.add(path); found.push({ url, label: value?.filename || storage?.filename || label });
               };
               const addList = (value: any, label: string, add: (v: any, l: string) => void) => {
