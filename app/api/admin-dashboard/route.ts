@@ -49,7 +49,7 @@ export async function GET() {
     const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
     const bounds = monthWindow();
     const [ticketsResult, servicesResult, accountsResult] = await Promise.all([
-      db.from('escrow_tickets').select('broker_id,broker_info,ticket_data,brokerage_fee,created_at')
+      db.from('escrow_tickets').select('broker_id,broker_info,ticket_data,created_at')
         .order('created_at', { ascending: false }).limit(20000),
       db.from('service_records').select('service,subtype,admin_discord_id,price_won,completed_at')
         .eq('status', 'completed').order('completed_at', { ascending: false }).limit(20000),
