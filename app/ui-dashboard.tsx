@@ -695,7 +695,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
               <span><b>{manager.name}</b><small>Discord ID: {manager.discordId}</small></span><strong>{manager.count}회</strong>
             </button>
           )) : <div className="empty">등록된 관리자 또는 중개 실적이 없습니다.</div>}
-        </section>
+        </section>}
 
         {(role === 'admin' || role === 'broker') && <><div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
           <button
