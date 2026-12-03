@@ -46,3 +46,8 @@ body{background:#f1f3f7}
 .admin-log-card b{font-size:14px}.admin-log-card small{font-size:11px;line-height:1.45;color:#64748b;font-weight:400}.admin-log-card strong{font-size:11px;color:#2563eb;margin-top:auto}
 #admin-account-tools{scroll-margin-top:12px}
 @media(max-width:520px){.shell{padding:12px}.top{margin:-12px -12px 16px;padding:16px 14px}.admin-stat strong{font-size:19px}.admin-log-grid{gap:8px}.admin-log-card{padding:10px}}
+
+.manager-summary{background:#f7f9fd;border:1px solid #e7ecf5;border-radius:13px;padding:13px;margin:16px 0;display:grid;gap:8px}
+.manager-summary h2{margin:0 0 4px;font-size:15px}
+.manager-stat-row{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;padding:11px 12px;min-height:54px;background:#fff;color:#172033;border:1px solid #e5e9f1;border-radius:10px}
+.manager-stat-row span{display:flex;flex-direction:column;gap:3px}.manager-stat-row small{font-size:11px;color:#758098;font-weight:400}.manager-stat-row strong{color:#2563eb;white-space:nowrap}.manager-stat-row.selected{border-color:#2563eb;background:#eff4ff}
