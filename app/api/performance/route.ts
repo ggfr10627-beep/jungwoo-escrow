@@ -64,7 +64,7 @@ function kstMonthWindow(date: Date) {
 }
 function brokerageType(ticket: any): '판구중개' | '계교중개' {
   const data = asObject(ticket.ticket_data);
-  return firstText(ticket.brokerage_type, data.brokerage_type) === '계교중개' ? '계교중개' : '판구중개';
+  return firstText(data.brokerage_type, ticket.brokerage_type) === '계교중개' ? '계교중개' : '판구중개';
 }
 function toPerformanceRecord(ticket: any) {
   const created = ticket.created_at ? new Date(ticket.created_at) : null;
