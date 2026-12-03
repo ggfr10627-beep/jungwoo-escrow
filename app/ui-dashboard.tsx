@@ -921,33 +921,38 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
           <section className="card section">
             <h2>증빙자료</h2>
             {(() => {
-              const found: { url: string; label: string }[] = [];
+              const found: { url: string; fallback?: string; label: string }[] = [];
               const seen = new Set<string>();
-              const add = (url: any, label: string) => {
-                if (typeof url !== 'string' || !(url.startsWith('https://') || url.startsWith('http://')) || seen.has(url)) return;
+              const add = (url: any, label: string, fallback?: any) => {
+                if (typeof url !== 'string' || !/^https?:\\/\\//i.test(url) || seen.has(url)) return;
                 seen.add(url);
-                found.push({ url, label });
+                found.push({ url, fallback: typeof fallback === 'string' ? fallback : undefined, label });
               };
+              const addList = (value: any, label: string) => {
+                if (Array.isArray(value)) value.forEach((url: any) => add(url, label));
+                else add(value, label);
+              };
+              addList(ticketData.deposit_images, '거래금 입금 증빙');
+              addList(ticketData.deposit_image, '거래금 입금 증빙');
+              addList(ticketData.brokerage_deposit_images, '중개비 입금 증빙');
+              addList(ticketData.brokerage_deposit_image, '중개비 입금 증빙');
               for (const message of record.messages || []) {
                 for (const attachment of Array.isArray(message.attachments) ? message.attachments : []) {
                   const url = attachment.storage?.signed_url || attachment.signed_url || attachment.url;
+                  const proxy = attachment.proxy_url;
                   const contentType = attachment.content_type || attachment.contentType || '';
-                  if (contentType.startsWith('image/') || /\.(png|jpe?g|gif|webp|bmp)(\?|$)/i.test(String(url || ''))) {
-                    add(url, attachment.filename || '증빙자료');
-                  }
+                  if (contentType.startsWith('image/') || /\\.(png|jpe?g|gif|webp|bmp)(\\?|$)/i.test(String(url || ''))) add(url, attachment.filename || '채팅 증빙자료', proxy);
                 }
                 const embeds = Array.isArray(message.embeds) ? message.embeds : message.embed ? [message.embed] : Array.isArray(message.raw_message?.embeds) ? message.raw_message.embeds : [];
-                for (const embed of embeds) add(embed.image?.url, '증빙자료');
+                for (const embed of embeds) add(embed.image?.url, '채팅 증빙자료');
               }
               return found.length ? (
                 <div className="evidence-gallery">
-                  {found.map((item, i) => <a key={i} href={item.url} target="_blank" rel="noreferrer"><img src={item.url} alt={item.label} /><small>{item.label}</small></a>)}
+                  {found.map((item, i) => <a key={i} href={item.url} target="_blank" rel="noreferrer"><img src={item.url} alt={item.label} onError={e => { if (item.fallback && e.currentTarget.src !== item.fallback) e.currentTarget.src = item.fallback; }} /><small>{item.label}</small></a>)}
                 </div>
               ) : <div className="empty">등록된 증빙자료가 없습니다.</div>;
             })()}
-          </section>
-
-          <section className="card section">
+          </section><section className="card section">
             <h2>거래 정리</h2>
             <div className="grid">
               <div className="field">
