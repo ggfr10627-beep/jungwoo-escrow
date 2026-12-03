@@ -568,7 +568,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
       {role !== 'user' && page === 'service-records' && (
         <section className="card">
           <h1>{selectedService}기록</h1>
-          <p className="muted">디스코드 사용자 ID로 해당 서비스 기록을 조회합니다.</p>
+          <p className="muted">{role === 'admin' ? '등록된 관리자별 누적 횟수와 해당 관리자의 기록을 확인합니다.' : '디스코드 사용자 ID로 해당 서비스 기록을 조회합니다.'}</p>
           {role === 'admin' && <section className="manager-summary">
             <h2>등록된 관리자별 {selectedService} 횟수</h2>
             {(adminDashboard?.managerStats?.[selectedService] || []).length ? adminDashboard.managerStats[selectedService].map((manager:any) => (
@@ -582,10 +582,10 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
           {selectedService === '시측' && <div className="type-tabs">
             {(['all', '대필', '고번'] as const).map(type => <button type="button" key={type} className={situkType === type ? 'nav-active' : 'nav-button'} onClick={() => setSitukType(type)}>{type === 'all' ? '전체' : type}</button>)}
           </div>}
-          <form className="search" onSubmit={e => { e.preventDefault(); void loadServiceRecords(selectedService, serviceSearchId); }}>
+          {role === 'broker' && <form className="search" onSubmit={e => { e.preventDefault(); void loadServiceRecords(selectedService, serviceSearchId); }}>
             <input value={serviceSearchId} onChange={e => setServiceSearchId(e.target.value)} placeholder="디스코드 사용자 ID (비우면 전체)" />
             <button type="submit" disabled={serviceBusy}>{serviceBusy ? '조회 중...' : '검색'}</button>
-          </form>
+          </form>}
           {serviceError && <p className="error">{serviceError}</p>}
           {serviceBusy ? <div className="empty">기록 불러오는 중...</div> : serviceRows.length ? (
             <div style={{display:'grid', gap:10, marginTop:18}}>
