@@ -923,46 +923,36 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
             {(() => {
               const found: { url: string; label: string }[] = [];
               const seen = new Set<string>();
-              const add = (value: any, label: string) => {
-                if (typeof value === 'string') {
-                  for (const url of value.split(/\s+/).filter(Boolean)) {
-                    if ((url.startsWith('https://') || url.startsWith('http://')) && !seen.has(url)) {
-                      seen.add(url); found.push({ url, label });
-                    }
-                  }
-                  return;
-                }
-                if (value && typeof value === 'object') {
-                  const url = value.signed_url || value.storage?.signed_url || value.url;
-                  if (typeof url === 'string' && (url.startsWith('https://') || url.startsWith('http://')) && !seen.has(url)) {
-                    seen.add(url); found.push({ url, label: value.filename || label });
-                  }
-                }
+              const addStored = (value: any, label: string) => {
+                const storage = value?.storage && typeof value.storage === 'object' ? value.storage : value;
+                const path = storage?.path || storage?.storage_path;
+                const bucket = storage?.bucket || storage?.storage_bucket;
+                const url = value?.signed_url || storage?.signed_url;
+                // Only render evidence whose file object is actually recorded in DB storage metadata.
+                if (typeof path !== 'string' || !path || typeof url !== 'string' || !/^https?:\\/\\//i.test(url) || seen.has(path)) return;
+                seen.add(path);
+                found.push({ url, label: value?.filename || storage?.filename || label });
               };
-              const addList = (value: any, label: string) => {
-                if (Array.isArray(value)) value.forEach((item: any) => add(item, label));
-                else add(value, label);
+              const addStoredList = (value: any, label: string) => {
+                if (Array.isArray(value)) value.forEach((item: any) => addStored(item, label));
+                else if (value) addStored(value, label);
               };
-              addList(ticketData.deposit_storage_images, '거래금 입금 증빙');
-              addList(ticketData.brokerage_deposit_storage_images, '중개비 입금 증빙');
-              addList(ticketData.deposit_images, '거래금 입금 증빙');
-              addList(ticketData.deposit_image, '거래금 입금 증빙');
-              addList(ticketData.brokerage_deposit_images, '중개비 입금 증빙');
-              addList(ticketData.brokerage_deposit_image, '중개비 입금 증빙');
+              addStoredList(ticketData.deposit_storage_images, '거래금 입금 증빙');
+              addStoredList(ticketData.brokerage_deposit_storage_images, '중개비 입금 증빙');
+              const split = ticketData.brokerage_split_deposits && typeof ticketData.brokerage_split_deposits === 'object' ? ticketData.brokerage_split_deposits : {};
+              for (const role of ['buyer', 'seller']) {
+                addStoredList(split[role]?.storage_images, role === 'buyer' ? '구매자 중개비 증빙' : '판매자 중개비 증빙');
+              }
               for (const message of record.messages || []) {
                 for (const attachment of Array.isArray(message.attachments) ? message.attachments : []) {
-                  const url = attachment.storage?.signed_url || attachment.signed_url || attachment.url;
-                  const contentType = attachment.content_type || attachment.contentType || '';
-                  if (contentType.startsWith('image/') && typeof url === 'string') add(url, attachment.filename || '채팅 증빙자료');
+                  if (attachment.storage?.path || attachment.path || attachment.storage_path) addStored(attachment, attachment.filename || '채팅 증빙자료');
                 }
-                const embeds = Array.isArray(message.embeds) ? message.embeds : message.embed ? [message.embed] : Array.isArray(message.raw_message?.embeds) ? message.raw_message.embeds : [];
-                for (const embed of embeds) add(embed.image?.url, '채팅 증빙자료');
               }
               return found.length ? (
                 <div className="evidence-gallery">
                   {found.map((item, i) => <a key={i} href={item.url} target="_blank" rel="noreferrer"><img src={item.url} alt={item.label} onError={e => { e.currentTarget.style.display = 'none'; }} /><small>{item.label}</small></a>)}
                 </div>
-              ) : <div className="empty">등록된 증빙자료가 없습니다.</div>;
+              ) : <div className="empty">DB에 영구 저장된 증빙자료가 없습니다.</div>;
             })()}
           </section><section className="card section">
             <h2>거래 정리</h2>
