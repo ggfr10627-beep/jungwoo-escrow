@@ -104,7 +104,7 @@ export async function GET() {
         for (const row of serviceRows.filter(item => item.service === service)) {
           const id = String(row.admin_discord_id || '');
           if (!id) continue;
-          const item = grouped.get(id) || { discordId: id, name: nameById.get(id) || id, count: 0, income: 0 };
+          const item = grouped.get(id) || { discordId: id, name: nameById.get(id) || id, count: 0, income: 0, panGuCount: 0, panGuIncome: 0, exchangeCount: 0, exchangeIncome: 0 };
           item.count += 1;
           item.income += Number(row.price_won || 0);
           grouped.set(id, item);
