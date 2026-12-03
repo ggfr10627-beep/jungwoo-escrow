@@ -45,6 +45,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
   const [adminDashboardError, setAdminDashboardError] = useState('');
   const [adminDashboardBusy, setAdminDashboardBusy] = useState(false);
   const [adminManagerFilter, setAdminManagerFilter] = useState('');
+  const [brokerManagerFilter, setBrokerManagerFilter] = useState('');
 
   async function loadBrokerAccounts() {
     if (role !== 'admin') return;
@@ -257,6 +258,21 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
     } finally {
       setBusy(false);
     }
+  }
+
+  async function loadBrokerRecordsForManager(discordId: string) {
+    setBrokerManagerFilter(discordId);
+    setBusy(true); setError(''); setRecords([]); setRecord(null);
+    try {
+      const params = new URLSearchParams({ type: 'discord', q: discordId });
+      const response = await fetch('/api/record-search?' + params.toString(), { cache: 'no-store' });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || '중개 기록을 불러오지 못했습니다.');
+      const matched = (result.records || []).filter((item:any) => String(item.ticket?.broker_id || '') === discordId);
+      setRecords(matched);
+      if (!matched.length) setError('해당 관리자의 중개 기록이 없습니다.');
+    } catch (err) { setError(err instanceof Error ? err.message : '중개 기록을 불러오지 못했습니다.'); }
+    finally { setBusy(false); }
   }
 
   async function loadOwnRecords() {
@@ -539,6 +555,16 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
         <section className="card">
           <h1>{selectedService}기록</h1>
           <p className="muted">디스코드 사용자 ID로 해당 서비스 기록을 조회합니다.</p>
+          {role === 'admin' && <section className="manager-summary">
+            <h2>등록된 관리자별 {selectedService} 횟수</h2>
+            {(adminDashboard?.managerStats?.[selectedService] || []).length ? adminDashboard.managerStats[selectedService].map((manager:any) => (
+              <button type="button" key={manager.discordId} className={adminManagerFilter === manager.discordId ? 'manager-stat-row selected' : 'manager-stat-row'}
+                onClick={() => setAdminManagerFilter(current => current === manager.discordId ? '' : manager.discordId)}>
+                <span><b>{manager.name}</b><small>Discord ID: {manager.discordId}</small></span><strong>{manager.count}회</strong>
+              </button>
+            )) : <div className="empty">등록된 관리자 또는 실적이 없습니다.</div>}
+            {adminManagerFilter && <button type="button" className="secondary" onClick={() => setAdminManagerFilter('')}>전체 관리자 기록 보기</button>}
+          </section>
           {selectedService === '시측' && <div className="type-tabs">
             {(['all', '대필', '고번'] as const).map(type => <button type="button" key={type} className={situkType === type ? 'nav-active' : 'nav-button'} onClick={() => setSitukType(type)}>{type === 'all' ? '전체' : type}</button>)}
           </div>}
@@ -549,7 +575,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
           {serviceError && <p className="error">{serviceError}</p>}
           {serviceBusy ? <div className="empty">기록 불러오는 중...</div> : serviceRows.length ? (
             <div style={{display:'grid', gap:10, marginTop:18}}>
-              {serviceRows.filter((row:any) => selectedService !== '시측' || situkType === 'all' || row.subtype === situkType).map((row:any) => (
+              {serviceRows.filter((row:any) => (selectedService !== '시측' || situkType === 'all' || row.subtype === situkType) && (!adminManagerFilter || row.admin_discord_id === adminManagerFilter)).map((row:any) => (
                 <div className="field" key={row.id}>
                   <strong>{row.service}{row.subtype ? ' · ' + row.subtype : ''}</strong>
                   <small>{row.completed_at ? new Date(row.completed_at).toLocaleString('ko-KR') : '완료일 정보 없음'}</small>
@@ -635,6 +661,14 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
         <p className="muted">
           {role === 'user' ? '등록된 Discord ID로 본인 거래기록을 자동 조회합니다.' : '실명 또는 디스코드 아이디로 참여한 중개 기록을 검색합니다.'}
         </p>
+        {role === 'admin' && <section className="manager-summary">
+          <h2>등록된 관리자별 중개 횟수</h2>
+          {(adminDashboard?.managerStats?.['중개'] || []).length ? adminDashboard.managerStats['중개'].map((manager:any) => (
+            <button type="button" key={manager.discordId} className="manager-stat-row" onClick={() => void loadBrokerRecordsForManager(manager.discordId)}>
+              <span><b>{manager.name}</b><small>Discord ID: {manager.discordId}</small></span><strong>{manager.count}회</strong>
+            </button>
+          )) : <div className="empty">등록된 관리자 또는 중개 실적이 없습니다.</div>}
+        </section>
 
         {role !== 'user' && <><div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
           <button
