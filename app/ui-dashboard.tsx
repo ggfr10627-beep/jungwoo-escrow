@@ -5,14 +5,14 @@ import { useEffect, useState } from 'react';
 
 type RecordData = { ticket: any; messages: any[] };
 
-export default function Dashboard({ email, role }: { email: string; role: 'admin' | 'broker' | 'user' }) {
+export default function Dashboard({ email, role }: { email: string; role: 'admin' | 'broker' | 'user' | 'guest' }) {
   const [name, setName] = useState('');
   const [discordId, setDiscordId] = useState('');
   const [records, setRecords] = useState<RecordData[]>([]);
   const [record, setRecord] = useState<RecordData | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [searchType, setSearchType] = useState<'name' | 'discord'>('name');
+  const [searchType, setSearchType] = useState<'name' | 'discord'>(role === 'guest' ? 'discord' : 'name');
   const [page, setPage] = useState<'home' | 'menu' | 'broker-records' | 'situk-records' | 'broker-performance' | 'situk-performance' | 'service-records' | 'member-performance' | 'performance-calendar'>('home');
   const [selectedService, setSelectedService] = useState('시측');
   const [serviceRows, setServiceRows] = useState<any[]>([]);
@@ -46,6 +46,10 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
   const [adminDashboardBusy, setAdminDashboardBusy] = useState(false);
   const [adminManagerFilter, setAdminManagerFilter] = useState('');
   const [brokerManagerFilter, setBrokerManagerFilter] = useState('');
+  const [adminLogType, setAdminLogType] = useState<'activity' | 'search'>('activity');
+  const [adminLogs, setAdminLogs] = useState<any[]>([]);
+  const [adminLogsError, setAdminLogsError] = useState('');
+  const [adminLogsBusy, setAdminLogsBusy] = useState(false);
 
   async function loadBrokerAccounts() {
     if (role !== 'admin') return;
@@ -118,6 +122,18 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
       setAccountNotice(`${account.username} 계정을 삭제했습니다. 기존 거래·실적 기록은 유지됩니다.`);
     } catch (err) { setAccountError(err instanceof Error ? err.message : '계정 삭제에 실패했습니다.'); }
     finally { setAccountBusy(false); }
+  }
+
+  async function loadAdminLogs(type: 'activity' | 'search') {
+    if (role !== 'admin') return;
+    setAdminLogType(type); setAdminLogsBusy(true); setAdminLogsError(''); setAdminLogs([]);
+    try {
+      const response = await fetch('/api/admin-logs?type=' + type, { cache: 'no-store' });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || '로그를 불러오지 못했습니다.');
+      setAdminLogs(result.logs || []); setPage('admin-logs');
+    } catch (err) { setAdminLogsError(err instanceof Error ? err.message : '로그를 불러오지 못했습니다.'); setPage('admin-logs'); }
+    finally { setAdminLogsBusy(false); }
   }
 
   async function loadAdminDashboard() {
@@ -352,7 +368,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
             중개 기록 관리 시스템
           </div>
         </div>
-        <button className="logout" onClick={logout}>로그아웃</button>
+        {role === 'guest' ? <a className="admin-login-link" href="/login">관리자 로그인</a> : <button className="logout" onClick={logout}>로그아웃</button>}
       </header>
 
       {page !== 'home' && (
@@ -361,7 +377,17 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
 
       {page === 'home' && (
         <>
-        {role === 'admin' ? (
+        {role === 'guest' ? (
+          <section className="card section public-search-card">
+            <h1>거래 기록 조회</h1>
+            <p className="muted">조회할 디스코드 아이디를 입력해 주세요.</p>
+            <form className="search" onSubmit={search}>
+              <input value={discordId} onChange={e => setDiscordId(e.target.value)} inputMode="numeric" placeholder="디스코드 사용자 ID" minLength={5} maxLength={25} required />
+              <button type="submit" disabled={busy}>{busy ? '검색 중...' : '검색'}</button>
+            </form>
+            {error && <p className="error">{error}</p>}
+          </section>
+        ) : role === 'admin' ? (
           <section className="admin-dashboard">
             <div className="admin-page-heading"><h1>관리자 메인</h1><p className="muted">전체 거래 및 계정 운영 현황</p></div>
             {adminDashboardError && <p className="error">{adminDashboardError}</p>}
@@ -670,7 +696,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
           )) : <div className="empty">등록된 관리자 또는 중개 실적이 없습니다.</div>}
         </section>
 
-        {role !== 'user' && <><div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+        {(role === 'admin' || role === 'broker') && <><div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
           <button
             type="button"
             onClick={() => {
@@ -807,14 +833,14 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
                 <small>구매자</small>
                 <strong>{val(buyer, 'real_name', 'name', 'username', 'nickname')}</strong>
                 <small>Discord ID: {personId(t, 'buyer')}</small>
-                {role !== 'user' && <small>전화번호: {personPhone(buyer)}</small>}
+                {(role === 'admin' || role === 'broker') && <small>전화번호: {personPhone(buyer)}</small>}
               </div>
 
               <div className="field">
                 <small>판매자</small>
                 <strong>{val(seller, 'real_name', 'name', 'username', 'nickname')}</strong>
                 <small>Discord ID: {personId(t, 'seller')}</small>
-                {role !== 'user' && <small>전화번호: {personPhone(seller)}</small>}
+                {(role === 'admin' || role === 'broker') && <small>전화번호: {personPhone(seller)}</small>}
               </div>
 
               <div className="field">
