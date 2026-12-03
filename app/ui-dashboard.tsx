@@ -265,6 +265,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
       if (!r.ok) throw new Error(j.error || '검색에 실패했습니다.');
 
       setRecords(j.records || []);
+      if (role === 'guest') setPage('broker-records');
 
       if (!j.records?.length) {
         setError('검색된 중개 기록이 없습니다.');
