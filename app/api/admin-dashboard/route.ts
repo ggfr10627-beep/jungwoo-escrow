@@ -92,7 +92,7 @@ export async function GET() {
           if (!id) continue;
           const info = obj(row.broker_info || obj(row.ticket_data).broker_info || obj(row.ticket_data).broker);
           const item = grouped.get(id) || { discordId: id, name: nameById.get(id) || String(info.real_name || info.name || id), count: 0, income: 0, panGuCount: 0, panGuIncome: 0, exchangeCount: 0, exchangeIncome: 0 };
-          const brokerageType = String(obj(row.ticket_data).brokerage_type || row.brokerage_type || '') === '계교중개' ? '계교중개' : '판구중개';
+          const brokerageType = String(obj(row.ticket_data).brokerage_type || '') === '계교중개' ? '계교중개' : '판구중개';
           const rowFee = fee(row);
           item.count += 1;
           item.income += rowFee;
