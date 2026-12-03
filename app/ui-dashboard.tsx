@@ -924,7 +924,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
               const found: { url: string; label: string }[] = [];
               const seen = new Set<string>();
               const add = (url: any, label: string) => {
-                if (typeof url !== 'string' || !/^https?:\\/\\//i.test(url) || seen.has(url)) return;
+                if (typeof url !== 'string' || !(url.startsWith('https://') || url.startsWith('http://')) || seen.has(url)) return;
                 seen.add(url);
                 found.push({ url, label });
               };
@@ -932,7 +932,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
                 for (const attachment of Array.isArray(message.attachments) ? message.attachments : []) {
                   const url = attachment.storage?.signed_url || attachment.signed_url || attachment.url;
                   const contentType = attachment.content_type || attachment.contentType || '';
-                  if (contentType.startsWith('image/') || /\\.(png|jpe?g|gif|webp|bmp)(\\?|$)/i.test(String(url || ''))) {
+                  if (contentType.startsWith('image/') || /\.(png|jpe?g|gif|webp|bmp)(\?|$)/i.test(String(url || ''))) {
                     add(url, attachment.filename || '증빙자료');
                   }
                 }
