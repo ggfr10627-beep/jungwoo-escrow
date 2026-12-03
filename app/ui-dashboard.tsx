@@ -13,7 +13,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [searchType, setSearchType] = useState<'name' | 'discord'>(role === 'guest' ? 'discord' : 'name');
-  const [page, setPage] = useState<'home' | 'menu' | 'broker-records' | 'situk-records' | 'broker-performance' | 'situk-performance' | 'service-records' | 'member-performance' | 'performance-calendar'>('home');
+  const [page, setPage] = useState<'home' | 'menu' | 'broker-records' | 'situk-records' | 'broker-performance' | 'situk-performance' | 'service-records' | 'member-performance' | 'performance-calendar' | 'admin-logs'>('home');
   const [selectedService, setSelectedService] = useState('시측');
   const [serviceRows, setServiceRows] = useState<any[]>([]);
   const [serviceSearchId, setServiceSearchId] = useState('');
