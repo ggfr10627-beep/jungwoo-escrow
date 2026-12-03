@@ -919,29 +919,31 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
           </section>
 
           <section className="card section">
-            <h2>입금 증빙 사진</h2>
+            <h2>증빙자료</h2>
             {(() => {
               const found: { url: string; label: string }[] = [];
               const seen = new Set<string>();
-              const walk = (value: any, key = '') => {
-                if (Array.isArray(value)) { value.forEach(item => walk(item, key)); return; }
-                if (!value || typeof value !== 'object') {
-                  if (typeof value === 'string' && /^https?:\/\//i.test(value) && /(image|photo|증빙|deposit|storage_images)/i.test(key) && !seen.has(value)) {
-                    seen.add(value); found.push({ url: value, label: key });
-                  }
-                  return;
-                }
-                if (value.storage?.signed_url) {
-                  const url = value.storage.signed_url;
-                  if (!seen.has(url)) { seen.add(url); found.push({ url, label: key || '증빙 사진' }); }
-                } else if (value.signed_url) {
-                  const url = value.signed_url;
-                  if (!seen.has(url)) { seen.add(url); found.push({ url, label: key || '증빙 사진' }); }
-                }
-                for (const [childKey, child] of Object.entries(value)) walk(child, childKey);
+              const add = (url: any, label: string) => {
+                if (typeof url !== 'string' || !/^https?:\\/\\//i.test(url) || seen.has(url)) return;
+                seen.add(url);
+                found.push({ url, label });
               };
-              walk(t?.ticket_data || t);
-              return found.length ? <div className="evidence-gallery">{found.map((item, i) => <a key={i} href={item.url} target="_blank" rel="noreferrer"><img src={item.url} alt={item.label} /><small>{item.label.replaceAll('_', ' ')}</small></a>)}</div> : <div className="empty">저장된 입금 증빙 사진이 없습니다.</div>;
+              for (const message of record.messages || []) {
+                for (const attachment of Array.isArray(message.attachments) ? message.attachments : []) {
+                  const url = attachment.storage?.signed_url || attachment.signed_url || attachment.url;
+                  const contentType = attachment.content_type || attachment.contentType || '';
+                  if (contentType.startsWith('image/') || /\\.(png|jpe?g|gif|webp|bmp)(\\?|$)/i.test(String(url || ''))) {
+                    add(url, attachment.filename || '증빙자료');
+                  }
+                }
+                const embeds = Array.isArray(message.embeds) ? message.embeds : message.embed ? [message.embed] : Array.isArray(message.raw_message?.embeds) ? message.raw_message.embeds : [];
+                for (const embed of embeds) add(embed.image?.url, '증빙자료');
+              }
+              return found.length ? (
+                <div className="evidence-gallery">
+                  {found.map((item, i) => <a key={i} href={item.url} target="_blank" rel="noreferrer"><img src={item.url} alt={item.label} /><small>{item.label}</small></a>)}
+                </div>
+              ) : <div className="empty">등록된 증빙자료가 없습니다.</div>;
             })()}
           </section>
 
