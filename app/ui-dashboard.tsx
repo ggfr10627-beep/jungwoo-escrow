@@ -583,15 +583,12 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
         <section className="card">
           <h1>{selectedService}기록</h1>
           <p className="muted">{role === 'admin' ? '등록된 관리자별 누적 횟수와 해당 관리자의 기록을 확인합니다.' : '디스코드 사용자 ID로 해당 서비스 기록을 조회합니다.'}</p>
-          <div className="brokerage-filter-tabs" aria-label="중개 유형 필터">
-          {(['all', '판구중개', '계교중개'] as const).map(type => <button key={type} type="button" className={brokerageFilter === type ? 'nav-active' : 'nav-button'} onClick={() => { setBrokerageFilter(type); setRecord(null); }}>{type === 'all' ? '전체' : type}</button>)}
-        </div>
-        {role === 'admin' && <section className="manager-summary">
+          {role === 'admin' && <section className="manager-summary">
             <h2>등록된 관리자별 {selectedService} 횟수</h2>
             {(adminDashboard?.managerStats?.[selectedService] || []).length ? adminDashboard.managerStats[selectedService].map((manager:any) => (
               <button type="button" key={manager.discordId} className={adminManagerFilter === manager.discordId ? 'manager-stat-row selected' : 'manager-stat-row'}
                 onClick={() => setAdminManagerFilter(current => current === manager.discordId ? '' : manager.discordId)}>
-                <span><b>{manager.name}</b><small>Discord ID: {manager.discordId}</small><small>판구 {manager.panGuCount || 0}회 · 계교 {manager.exchangeCount || 0}회</small></span><strong>{manager.count}회</strong>
+                <span><b>{manager.name}</b><small>Discord ID: {manager.discordId}</small></span><strong>{manager.count}회</strong>
               </button>
             )) : <div className="empty">등록된 관리자 또는 실적이 없습니다.</div>}
             {adminManagerFilter && <button type="button" className="secondary" onClick={() => setAdminManagerFilter('')}>전체 관리자 기록 보기</button>}
@@ -695,11 +692,14 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
         <p className="muted">
           {role === 'user' ? '등록된 Discord ID로 본인 거래기록을 자동 조회합니다.' : role === 'admin' ? '등록된 관리자별 중개 횟수를 확인합니다.' : '실명 또는 디스코드 아이디로 참여한 중개 기록을 검색합니다.'}
         </p>
+        <div className="brokerage-filter-tabs" aria-label="중개 유형 필터">
+          {(['all', '판구중개', '계교중개'] as const).map(type => <button key={type} type="button" className={brokerageFilter === type ? 'nav-active' : 'nav-button'} onClick={() => { setBrokerageFilter(type); setRecord(null); }}>{type === 'all' ? '전체' : type}</button>)}
+        </div>
         {role === 'admin' && <section className="manager-summary">
           <h2>등록된 관리자별 중개 실적</h2>
           {(adminDashboard?.managerStats?.['중개'] || []).length ? adminDashboard.managerStats['중개'].map((manager:any) => (
             <button type="button" key={manager.discordId} className="manager-stat-row" onClick={() => void loadBrokerRecordsForManager(manager.discordId)}>
-              <span><b>{manager.name}</b><small>Discord ID: {manager.discordId}</small></span><strong>{manager.count}회</strong>
+              <span><b>{manager.name}</b><small>Discord ID: {manager.discordId}</small><small>판구 {manager.panGuCount || 0}회 · 계교 {manager.exchangeCount || 0}회</small></span><strong>{manager.count}회</strong>
             </button>
           )) : <div className="empty">등록된 관리자 또는 중개 실적이 없습니다.</div>}
         </section>}
