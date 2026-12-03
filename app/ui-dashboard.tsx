@@ -673,7 +673,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
       <section className="card">
         <h1>{role === 'user' ? '내 중개기록' : '중개 기록 조회'}</h1>
         <p className="muted">
-          {role === 'user' ? '등록된 Discord ID로 본인 거래기록을 자동 조회합니다.' : '실명 또는 디스코드 아이디로 참여한 중개 기록을 검색합니다.'}
+          {role === 'user' ? '등록된 Discord ID로 본인 거래기록을 자동 조회합니다.' : role === 'admin' ? '등록된 관리자별 중개 횟수를 확인합니다.' : '실명 또는 디스코드 아이디로 참여한 중개 기록을 검색합니다.'}
         </p>
         {role === 'admin' && <section className="manager-summary">
           <h2>등록된 관리자별 중개 횟수</h2>
@@ -684,7 +684,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
           )) : <div className="empty">등록된 관리자 또는 중개 실적이 없습니다.</div>}
         </section>}
 
-        {(role === 'admin' || role === 'broker') && <><div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+        {role === 'broker' && <><div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
           <button
             type="button"
             onClick={() => {
