@@ -8,6 +8,11 @@ export async function addSignedStorageUrls(db: any, value: any): Promise<any> {
     const bucket = typeof storage.bucket === 'string' && storage.bucket ? storage.bucket : 'escrow-images';
     const signed = await db.storage.from(bucket).createSignedUrl(storage.path, 1800);
     result.storage = { ...storage, signed_url: signed.error ? null : signed.data?.signedUrl || null };
+  } else if (typeof result.path === 'string' && result.path) {
+    // Evidence metadata is stored directly as { bucket, path, filename, content_type }.
+    const bucket = typeof result.bucket === 'string' && result.bucket ? result.bucket : 'escrow-images';
+    const signed = await db.storage.from(bucket).createSignedUrl(result.path, 1800);
+    result.signed_url = signed.error ? null : signed.data?.signedUrl || null;
   } else if (typeof result.storage_path === 'string' && result.storage_path) {
     const bucket = typeof result.storage_bucket === 'string' && result.storage_bucket ? result.storage_bucket : 'escrow-images';
     const signed = await db.storage.from(bucket).createSignedUrl(result.storage_path, 1800);
