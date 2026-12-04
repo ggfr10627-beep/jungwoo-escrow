@@ -27,7 +27,7 @@ export async function GET(req: Request) {
     }
 
     const [ticketsResult, servicesResult, accountsResult] = await Promise.all([
-      db.from('escrow_tickets').select('broker_id,broker_info,ticket_data,brokerage_fee,created_at,amount')
+      db.from('escrow_tickets').select('broker_id,broker_info,ticket_data,created_at,amount')
         .order('created_at', { ascending: false }).limit(500),
       db.from('service_records').select('id,service,subtype,admin_discord_id,price_won,completed_at,status')
         .eq('status', 'completed').order('completed_at', { ascending: false }).limit(500),
@@ -43,7 +43,7 @@ export async function GET(req: Request) {
       const id = String(ticket.broker_id || '');
       if (!id) continue;
       const data = ticket.ticket_data && typeof ticket.ticket_data === 'object' ? ticket.ticket_data : {};
-      const feeRaw = ticket.brokerage_fee ?? data.brokerage_fee ?? data.broker_fee ?? data.fee ?? 0;
+      const feeRaw = data.brokerage_fee ?? data.broker_fee ?? data.fee ?? 0;
       const fee = Number(String(feeRaw).replace(/[^0-9.-]/g, '')) || 0;
       const amount = ticket.amount ?? data.amount ?? data.trade_amount ?? data.price ?? '거래';
       logs.push({
