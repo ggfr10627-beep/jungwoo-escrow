@@ -39,6 +39,12 @@ export async function POST(req: Request) {
   const service = String(body.service || '') as ServiceName;
   const sourceTicketId = String(body.source_ticket_id || '').trim();
   const discordUserId = String(body.discord_user_id || '').trim();
+  // 대필 완료 기록은 /대필끝내기 슬래시 명령어로 완료한 요청만 허용합니다.
+  // 기존 버튼에서 들어오는 대필 완료 요청은 웹사이트 실적으로 저장하지 않습니다.
+  if (service === '대필' && body.status !== 'cancelled' && body.completion_method !== 'slash_command') {
+    console.warn('[service-records] daepil completion rejected: slash command required', { requestId, service });
+    return NextResponse.json({ error: '대필 기록은 /대필끝내기 명령어로만 등록할 수 있습니다.' }, { status: 400 });
+  }
   // 댈현은 1회당 고정 수익 500원입니다. 고객의 현질 금액이나
   // 봇 측 단위 변환 오류가 수익으로 저장되지 않도록 서버에서 강제합니다.
   const priceWon = service === '댈현' ? 500 : Number(body.price_won);
@@ -61,7 +67,10 @@ export async function POST(req: Request) {
       // this value when the same Discord ticket is delivered again.
       price_won: priceWon,
       status: isCancelled ? 'cancelled' : 'completed',
-      details: body.details && typeof body.details === 'object' ? body.details : {},
+      details: {
+        ...(body.details && typeof body.details === 'object' ? body.details : {}),
+        ...(service === '대필' && !isCancelled ? { completion_method: 'slash_command' } : {})
+      },
       completed_at: isCancelled ? null : (body.completed_at || new Date().toISOString())
     };
 
