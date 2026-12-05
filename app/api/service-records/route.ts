@@ -71,7 +71,16 @@ export async function POST(req: Request) {
         ...(body.details && typeof body.details === 'object' ? body.details : {}),
         ...(service === '대필' && !isCancelled ? {
           completion_method: 'slash_command',
-          price_input_method: body.price_input_method === 'manual_command' ? 'manual_command' : 'button'
+          price_input_method: body.price_input_method === 'manual_command' ? 'manual_command' : 'button',
+          // 담당자 ID는 service_records.admin_discord_id에 저장하고,
+          // 수동 지정 여부와 지정 이력은 details에 보존합니다.
+          admin_assignment_method: body.admin_assignment_method === 'manual_command' ? 'manual_command' : 'claim_button',
+          admin_assigned_manually_by: body.admin_assignment_method === 'manual_command'
+            ? String(body.admin_assigned_manually_by || '') || null
+            : null,
+          admin_assigned_manually_at: body.admin_assignment_method === 'manual_command'
+            ? String(body.admin_assigned_manually_at || '') || null
+            : null
         } : {})
       },
       completed_at: isCancelled ? null : (body.completed_at || new Date().toISOString())
