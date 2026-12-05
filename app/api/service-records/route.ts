@@ -69,7 +69,10 @@ export async function POST(req: Request) {
       status: isCancelled ? 'cancelled' : 'completed',
       details: {
         ...(body.details && typeof body.details === 'object' ? body.details : {}),
-        ...(service === '대필' && !isCancelled ? { completion_method: 'slash_command' } : {})
+        ...(service === '대필' && !isCancelled ? {
+          completion_method: 'slash_command',
+          price_input_method: body.price_input_method === 'manual_command' ? 'manual_command' : 'button'
+        } : {})
       },
       completed_at: isCancelled ? null : (body.completed_at || new Date().toISOString())
     };
