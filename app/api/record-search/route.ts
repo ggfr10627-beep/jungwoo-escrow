@@ -59,7 +59,10 @@ export async function GET(req: Request) {
   if (role === 'guest' && (type !== 'discord' || !/^\d{5,25}$/.test(keyword))) {
     return NextResponse.json({ error: '디스코드 사용자 ID를 입력해 주세요.' }, { status: 400 });
   }
-  if (role !== 'user' && role !== 'guest' && (!['name', 'discord'].includes(type || '') || !keyword || keyword.length > 100)) {
+  // Broker accounts may open their own records page without entering a search term.
+  const brokerOwnRecordsView = role === 'broker' && !type && !keyword;
+  if (role !== 'user' && role !== 'guest' && !brokerOwnRecordsView &&
+      (!['name', 'discord'].includes(type || '') || !keyword || keyword.length > 100)) {
     return NextResponse.json({ error: '검색어를 확인해 주세요.' }, { status: 400 });
   }
 
@@ -72,7 +75,8 @@ export async function GET(req: Request) {
     let query = db.from('escrow_tickets').select('*').order('created_at', { ascending: false });
     // Explicit searches match the entered Discord ID across buyer, seller and broker.
     // Own-record filtering applies only to the no-query personal records view.
-    if (!type && !keyword && session?.role === 'broker') query = query.eq('broker_id', session.discordUserId);
+    // Broker accounts may only view/search records assigned to their own broker ID.
+    if (session?.role === 'broker') query = query.eq('broker_id', session.discordUserId);
     if (!type && !keyword && session?.role === 'user') query = query.or(`buyer_id.eq.${session.discordUserId},seller_id.eq.${session.discordUserId},ticket_data->>trader1_id.eq.${session.discordUserId},ticket_data->>trader2_id.eq.${session.discordUserId}`);
     const result = await query.range(offset, offset + pageSize - 1);
     if (result.error) return NextResponse.json({ error: '중개 기록 조회에 실패했습니다: ' + result.error.message }, { status: 500 });
@@ -80,7 +84,7 @@ export async function GET(req: Request) {
     if (!result.data || result.data.length < pageSize) break;
   }
 
-  const matched = role === 'user' && !type && !keyword ? tickets : tickets.filter(ticket => {
+  const matched = (role === 'user' || brokerOwnRecordsView) && !type && !keyword ? tickets : tickets.filter(ticket => {
     const roles = ['buyer', 'seller', 'broker'] as const;
     return roles.some(role => type === 'discord'
       ? getDiscordIds(ticket, role).includes(keyword)
