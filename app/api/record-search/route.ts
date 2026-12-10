@@ -59,7 +59,10 @@ export async function GET(req: Request) {
   if (role === 'guest' && (type !== 'discord' || !/^\d{5,25}$/.test(keyword))) {
     return NextResponse.json({ error: '디스코드 사용자 ID를 입력해 주세요.' }, { status: 400 });
   }
-  if (role !== 'user' && role !== 'guest' && (!['name', 'discord'].includes(type || '') || !keyword || keyword.length > 100)) {
+  // Broker accounts may open their own records page without entering a search term.
+  const brokerOwnRecordsView = role === 'broker' && !type && !keyword;
+  if (role !== 'user' && role !== 'guest' && !brokerOwnRecordsView &&
+      (!['name', 'discord'].includes(type || '') || !keyword || keyword.length > 100)) {
     return NextResponse.json({ error: '검색어를 확인해 주세요.' }, { status: 400 });
   }
 
@@ -81,7 +84,7 @@ export async function GET(req: Request) {
     if (!result.data || result.data.length < pageSize) break;
   }
 
-  const matched = role === 'user' && !type && !keyword ? tickets : tickets.filter(ticket => {
+  const matched = (role === 'user' || brokerOwnRecordsView) && !type && !keyword ? tickets : tickets.filter(ticket => {
     const roles = ['buyer', 'seller', 'broker'] as const;
     return roles.some(role => type === 'discord'
       ? getDiscordIds(ticket, role).includes(keyword)
