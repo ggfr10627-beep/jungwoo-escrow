@@ -305,6 +305,31 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
     finally { setBusy(false); }
   }
 
+  async function deleteBrokerRecord(item: RecordData) {
+    if (role !== 'admin') return;
+    const ticket = item.ticket;
+    const channelId = String(ticket?.channel_id || '');
+    if (!channelId) { setError('기록의 채널 ID를 찾을 수 없어 삭제할 수 없습니다.'); return; }
+    const transactionId = String(ticket?.transaction_id || object(ticket?.ticket_data).transaction_id || '');
+    if (!window.confirm('이 중개기록을 DB에서 영구 삭제할까요?\\n\\n연결된 채팅 내역도 삭제되며, 중개 횟수와 중개비 수익에서도 제외됩니다. 이 작업은 복구할 수 없습니다.')) return;
+    setBusy(true); setError('');
+    try {
+      const response = await fetch('/api/record-delete', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ channelId })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || '중개기록 삭제에 실패했습니다.');
+      setRecords(current => current.filter(row => String(row.ticket?.channel_id || '') !== channelId));
+      setRecord(null);
+      if (role === 'admin') { void loadAdminDashboard(); }
+      setError(result.warning || '');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '중개기록 삭제 중 오류가 발생했습니다.');
+    } finally { setBusy(false); }
+  }
+
   async function logout() {
     try {
       await fetch('/api/logout', { method: 'POST' });
@@ -466,7 +491,7 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
             <button className="home-menu-button" onClick={() => { setPage('menu'); void loadMemberPerformance(''); void loadOverallPerformance(''); }}>
               <span className="home-menu-title">메뉴</span><span className="home-menu-description">실적 확인하기</span>
             </button>
-            <div className="home-record-buttons">{['중개','시측','대판','대필','댈현','커미션','카톡'].map(service => <button key={service} className="home-record-button" onClick={() => service === '중개' ? setPage('broker-records') : openServiceRecords(service)}>{service}기록</button>)}</div>
+            <div className="home-record-buttons">{['중개','시측','대판','대필','댈현','커미션','카톡'].map(service => <button key={service} className="home-record-button" onClick={() => { if (service === '중개') { setPage('broker-records'); void loadOwnRecords(); } else openServiceRecords(service); }}>{service}기록</button>)}</div>
           </section>
         )}
         </>
@@ -827,9 +852,10 @@ export default function Dashboard({ email, role }: { email: string; role: 'admin
           <section className="card section">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h2>{isExchangeRecord ? '계교중개 상세' : '판구중개 상세'}</h2>
-              <button type="button" className="logout" onClick={() => setRecord(null)}>
-                닫기
-              </button>
+              <div style={{display:'flex',gap:8}}>
+                {role === 'admin' && <button type="button" className="logout" disabled={busy} onClick={() => void deleteBrokerRecord(record)}>기록 삭제</button>}
+                <button type="button" className="logout" onClick={() => setRecord(null)}>닫기</button>
+              </div>
             </div>
 
             <div className="grid">
